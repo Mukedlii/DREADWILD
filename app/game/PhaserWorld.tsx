@@ -33,7 +33,7 @@ class AshenDepths extends Phaser.Scene{
   this.cameras.main.setBounds(0,0,OX*2,OY+MAP*TW*.5+120);
   this.cameras.main.startFollow(this.hero,true,.09,.09);this.cameras.main.setZoom(1.12);
   this.cursors=this.input.keyboard!.createCursorKeys();
-  this.keys=this.input.keyboard!.addKeys("W,A,S,D,SPACE,Q,E,R") as Record<string,Phaser.Input.Keyboard.Key>;
+  this.keys=this.input.keyboard!.addKeys("W,A,S,D,SPACE,Q,E,R,F") as Record<string,Phaser.Input.Keyboard.Key>;
   this.input.on("pointerdown",(p:Phaser.Input.Pointer)=>{
    const wp=this.cameras.main.getWorldPoint(p.x,p.y);
    const candidates=this.mobs.filter(m=>!m.dead).map(m=>({m,p:project(m.x,m.y)})).sort((a,b)=>Phaser.Math.Distance.Between(wp.x,wp.y,a.p.x,a.p.y)-Phaser.Math.Distance.Between(wp.x,wp.y,b.p.x,b.p.y));
@@ -165,7 +165,8 @@ class AshenDepths extends Phaser.Scene{
   const speed=this.form==="wolf"?205:165;
   if(dx||dy){const l=Math.hypot(dx,dy);this.heroX=Phaser.Math.Clamp(this.heroX+dx/l*speed*dt,40,(MAP-1)*TW);this.heroY=Phaser.Math.Clamp(this.heroY+dy/l*speed*dt,40,(MAP-1)*TW);this.moveTo=null;this.target=null;}
   else if(this.moveTo){const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);if(d>9){this.heroX+=vx/d*speed*dt;this.heroY+=vy/d*speed*dt;}else{this.moveTo=null;if(this.target&&Phaser.Math.Distance.Between(this.heroX,this.heroY,this.target.x,this.target.y)<(this.form==="wolf"?TW*1.65:TW*6)){const skill=this.pendingSkill;this.pendingSkill=0;this.attack(skill);}}}
-  if(Phaser.Input.Keyboard.JustDown(this.keys.f)){if(Phaser.Math.Distance.Between(this.heroX,this.heroY,this.portalX,this.portalY)<TW*3){this.emit({type:"log",text:this.inDungeon?"Visszatértél a vadonba.":"Beléptél a Hollow Crypt katakombába."});this.scene.restart({dungeon:!this.inDungeon,floor:this.inDungeon?this.dungeonFloor:this.dungeonFloor+1});return;}else this.emit({type:"log",text:"A portál túl messze van. Keresd a lila kaput."});}\n  if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
+  if(Phaser.Input.Keyboard.JustDown(this.keys.f)){if(Phaser.Math.Distance.Between(this.heroX,this.heroY,this.portalX,this.portalY)<TW*3){this.emit({type:"log",text:this.inDungeon?"Visszatértél a vadonba.":"Beléptél a Hollow Crypt katakombába."});this.scene.restart({dungeon:!this.inDungeon,floor:this.inDungeon?this.dungeonFloor:this.dungeonFloor+1});return;}else this.emit({type:"log",text:"A portál túl messze van. Keresd a lila kaput."});}
+  if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
