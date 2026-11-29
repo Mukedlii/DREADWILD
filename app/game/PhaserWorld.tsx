@@ -12,8 +12,8 @@ type Mob={body:Phaser.GameObjects.Container;bar:Phaser.GameObjects.Graphics;labe
 type Drop={body:Phaser.GameObjects.Container;x:number;y:number};
 
 const TW=64,TH=32,MAP=26,OX=832,OY=40;
-const project=(x:number,y:number)=>({x:OX+(x-y)*.5*TW,y:OY+(x+y)*.25*TH});
-const unproject=(x:number,y:number)=>{const a=(x-OX)/32,b=(y-OY)/8;return{x:(a+b)*.5*TW,y:(b-a)*.5*TW};};
+const project=(x:number,y:number)=>({x:OX+(x-y)*.5,y:OY+(x+y)*.25});
+const unproject=(x:number,y:number)=>{const a=(x-OX)*2,b=(y-OY)*4;return{x:(a+b)*.5,y:(b-a)*.5};};
 
 class AshenDepths extends Phaser.Scene{
  hero!:Phaser.GameObjects.Container;
@@ -115,6 +115,7 @@ class AshenDepths extends Phaser.Scene{
    const center=project(this.heroX,this.heroY);const ring=this.add.circle(center.x,center.y,12,0x79a9c5,.22).setStrokeStyle(4,0x9ccac8,.8);this.tweens.add({targets:ring,scale:7,alpha:0,duration:420,onComplete:()=>ring.destroy()});
    alive.filter(a=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*2.6).forEach(a=>this.damageMob(a,Phaser.Math.Between(38,54)));this.emit({type:"log",text:this.form==="wolf"?"Véres körkarmolás!":"Fagyott rúnakitörés!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
   }
+  if(skill===2){if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a rúnacsapáshoz."});return;}if(dist>TW*6){this.moveTo={x:m.x,y:m.y};this.target=m;return;}this.cp-=15;this.damageMob(m,Phaser.Math.Between(54,78));this.emit({type:"log",text:"Ősi rúnacsapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
   const range=this.form==="wolf"?TW*1.65:TW*6;
   if(dist>range){this.target=m;this.moveTo={x:m.x,y:m.y};this.emit({type:"log",text:"Közelebb kell kerülnöd a célponthoz."});return;}
   const a=project(this.heroX,this.heroY),b=project(m.x,m.y);
@@ -136,7 +137,7 @@ class AshenDepths extends Phaser.Scene{
   if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
-  if(Phaser.Input.Keyboard.JustDown(this.keys.r)){if(this.cp>=35){this.cp-=35;this.form=this.form==="sage"?"wolf":"sage";this.rebuildHero();this.emit({type:"log",text:"Lélekváltás: "+(this.form==="wolf"?"Dreadwolf":"Ember Sage")});this.emit({type:"player",hp:this.hp,cp:this.cp});}}
+  if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
   for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);if(d<9*TW&&d>TW*.85){const vx=this.heroX-m.x,vy=this.heroY-m.y;m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;}else if(d<=TW*.85&&time-m.last>1050){m.last=time;this.hp=Math.max(0,this.hp-m.damage);this.emit({type:"player",hp:this.hp,cp:this.cp});if(this.hp<=0){this.hp=180;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}}const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);this.drawMobBar(m);}
   const hp=project(this.heroX,this.heroY);this.hero.setPosition(hp.x,hp.y+Math.sin(time/170)*1.5);this.hero.setDepth(hp.y+25);this.heroShadow.setPosition(hp.x,hp.y+10);this.heroShadow.setDepth(hp.y+1);
   this.drops=this.drops.filter(d=>{if(Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y)<TW*.65){d.body.destroy();this.emit({type:"loot"});return false;}return true;});
