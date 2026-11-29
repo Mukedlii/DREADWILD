@@ -28,8 +28,8 @@ export function rollItem(level:number,random=Math.random):GearItem{
  const name=rarity==="Unique"?["Doom of the First King","Widowmaker","Ashheart","The Last Oath"][Math.floor(random()*4)]:rarity==="Set"?["Grave Oath","Cinderwatch","The Hollow Crown"][Math.floor(random()*3)]:`${PREFIX[Math.floor(random()*PREFIX.length)]} ${base} ${SUFFIX[Math.floor(random()*SUFFIX.length)]}`;
  return{id:globalThis.crypto?.randomUUID?.()||String(Date.now()+random()),name,base,slot,rarity,level,damage,armor,stats,life:Math.ceil((random()*.12)*scale*tier),mana:Math.ceil((random()*.1)*scale*tier),crit:Math.round(random()*tier*1.8),description:rarity==="Unique"?"Egy elfeledett korszak egyedi ereklyéje.":rarity==="Set"?"Egy ősi készlet darabja.":"A sötétség kovácsai készítették."};
 }
-export type CharacterSave={level:number;xp:number;gold:number;attributes:Record<HeroAttribute,number>;unspent:number;skills:Skill[];skillPoints:number;inventory:GearItem[];equipment:Partial<Record<GearSlot,GearItem>>;kills:number;act:number};
-export const NEW_SAVE:CharacterSave={level:1,xp:0,gold:80,attributes:{strength:10,dexterity:10,vitality:10,energy:10},unspent:0,skills:SKILL_DEFS.map(s=>({...s})),skillPoints:0,inventory:[],equipment:{},kills:0,act:1};
+export type CharacterSave={level:number;xp:number;gold:number;attributes:Record<HeroAttribute,number>;unspent:number;skills:Skill[];skillPoints:number;inventory:GearItem[];equipment:Partial<Record<GearSlot,GearItem>>;kills:number;act:number;healthPotions:number;manaPotions:number};
+export const NEW_SAVE:CharacterSave={level:1,xp:0,gold:80,attributes:{strength:10,dexterity:10,vitality:10,energy:10},unspent:0,skills:SKILL_DEFS.map(s=>({...s})),skillPoints:0,inventory:[],equipment:{},kills:0,act:1,healthPotions:5,manaPotions:3};
 export function xpToNext(level:number){return 100+Math.max(0,level-1)*65;}
 export function grantKill(save:CharacterSave):CharacterSave{
  let next={...save,kills:save.kills+1,xp:save.xp+35,gold:save.gold+Math.ceil(3+Math.random()*9)};
