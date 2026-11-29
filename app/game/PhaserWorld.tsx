@@ -93,7 +93,7 @@ class AshenDepths extends Phaser.Scene{
  rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);}
  spawnMobs(){
   const defs=[{name:"Rotfang",kind:0,hp:72,speed:64,damage:7},{name:"Mire Stalker",kind:1,hp:92,speed:53,damage:9},{name:"Ash Brute",kind:2,hp:170,speed:35,damage:15},{name:"Grave Warden",kind:3,hp:245,speed:42,damage:18}];
-  for(let i=0;i<13;i++){const d=defs[i%4],x=Phaser.Math.Between(3,MAP-3)*TW,y=Phaser.Math.Between(3,MAP-3)*TW;this.makeMob(d.name,d.kind,d.hp,d.speed,d.damage,x,y);}
+  for(let i=0;i<12;i++){const d=defs[i%4],x=Phaser.Math.Between(3,MAP-3)*TW,y=Phaser.Math.Between(3,MAP-3)*TW;this.makeMob(d.name,d.kind,d.hp,d.speed,d.damage,x,y);}this.makeMob("THE HOLLOW KING",3,920,34,29,MAP*TW*.5,4*TW);
  }
  makeMob(name:string,kind:number,hp:number,speed:number,damage:number,x:number,y:number){
   const p=project(x,y),c=this.add.container(p.x,p.y),g=this.add.graphics();
@@ -102,10 +102,10 @@ class AshenDepths extends Phaser.Scene{
   if(kind===1){g.fillStyle(0x3f6660);g.fillEllipse(0,-19,23,38);g.fillStyle(0x638278);g.fillCircle(0,-39,10);g.fillStyle(0xe4c76d);g.fillCircle(-4,-40,2);g.fillCircle(4,-40,2);g.fillStyle(0x263a35);g.fillTriangle(-10,-8,-24,5,-4,-1);g.fillTriangle(10,-8,24,5,4,-1);}
   if(kind===2){g.fillStyle(0x76513e);g.fillRoundedRect(-18,-45,36,43,8);g.fillStyle(0x9a6b4c);g.fillCircle(0,-48,13);g.fillStyle(0xe18b4e);g.fillCircle(-5,-49,2);g.fillCircle(5,-49,2);g.fillStyle(0x47372d);g.fillRect(-24,-34,8,22);g.fillRect(16,-34,8,22);}
   if(kind===3){g.fillStyle(0x393e3d);g.fillPoints([{x:-17,y:-3},{x:-13,y:-48},{x:0,y:-61},{x:13,y:-48},{x:18,y:-3}],true);g.fillStyle(0x8b9b8a);g.fillCircle(0,-49,11);g.fillStyle(0x9b443a);g.fillCircle(-4,-50,2);g.fillCircle(4,-50,2);g.lineStyle(4,0x9a7a4d);g.lineBetween(19,-4,27,-60);g.lineStyle(3,0xbbb18b);g.lineBetween(19,-58,34,-58);}
-  c.add(g);const label=this.add.text(p.x,p.y-70,name,{fontFamily:"Georgia",fontSize:"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
+  c.add(g);if(name==="THE HOLLOW KING"){c.setScale(1.75);const aura=this.add.circle(0,-24,39,0x9b443a,.12).setStrokeStyle(3,0xb85d4d,.7);c.addAt(aura,1);}const label=this.add.text(p.x,p.y-(name==="THE HOLLOW KING"?112:70),name,{fontFamily:"Georgia",fontSize:"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
   const bar=this.add.graphics();this.mobs.push({body:c,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);c.setDepth(p.y+10);
  }
- drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);m.bar.fillRect(p.x-19,p.y-65,38,4);m.bar.fillStyle(m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-19,p.y-65,38*Math.max(0,m.hp/m.maxHp),4);m.label.setPosition(p.x,p.y-82);m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
+ drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);const width=m.name==="THE HOLLOW KING"?72:38,barY=m.name==="THE HOLLOW KING"?p.y-104:p.y-65;m.bar.fillRect(p.x-width/2,barY,width,5);m.bar.fillStyle(m.name==="THE HOLLOW KING"?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);m.label.setPosition(p.x,p.y-(m.name==="THE HOLLOW KING"?124:82));m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
  castSkill(id:string){
   if(id==="emberbolt"){if(this.cp<8){this.emit({type:"log",text:"Nincs elég CP a Lángszilánkhoz."});return;}this.cp-=8;this.emit({type:"player",hp:this.hp,cp:this.cp});this.attack(0);}
   else if(id==="frostnova")this.attack(1);
