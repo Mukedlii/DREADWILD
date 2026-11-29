@@ -5,3 +5,63 @@
 .phaser-host{width:100%;height:100%;min-height:420px;overflow:hidden}.phaser-host canvas{display:block;width:100%!important;height:100%!important}
 .dread-shell{max-width:1600px;margin:auto;padding:0 28px;min-height:100vh;color:#d9d2c0}.dread-header{height:78px;display:flex;align-items:center;gap:13px;border-bottom:1px solid #303a33}.dread-logo{width:42px;height:42px;display:grid;place-items:center;border:1px solid #927849;color:#d0ad6c;font:700 27px Georgia;background:#202923}.dread-header b{display:block;font:700 19px Georgia;letter-spacing:3px}.dread-header small{display:block;font-size:8px;letter-spacing:2px;color:#98835d;margin-top:4px}.realm-name{margin-left:auto;font-size:10px;letter-spacing:1.5px;color:#a6a99b}.realm-name i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#a5a66c;margin-right:8px}.build-tag{font-size:8px;letter-spacing:1px;color:#c5a96d;border:1px solid #695638;padding:7px 9px}.dread-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:17px;padding:22px 0}.world-column,.dread-sidebar{background:linear-gradient(145deg,#141c19,#0b1110);border:1px solid #303a32;min-width:0}.zone-heading{height:72px;padding:14px 19px;display:flex;align-items:center;justify-content:space-between}.zone-heading small{font-size:9px;letter-spacing:2px;color:#a38b5d}.zone-heading h1{font:500 24px Georgia;margin:5px 0;color:#e0d8c6}.zone-heading>span{font-size:9px;letter-spacing:1px;color:#8f998b}.world-frame{height:min(64vw,600px);min-height:420px;position:relative;overflow:hidden;border-block:1px solid #303a32;background:#0a100e}.world-overlay{position:absolute;top:15px;left:16px;background:#090e0dd9;border:1px solid #4b5345;padding:9px 12px;pointer-events:none}.world-overlay b,.world-overlay small{display:block}.world-overlay b{font:600 10px Georgia;letter-spacing:1.4px;color:#d3c8ad}.world-overlay small{font-size:9px;color:#879183;margin-top:4px}.world-toast{position:absolute;right:14px;bottom:40px;padding:8px 11px;background:#101512d9;border:1px solid #6b593b77;color:#d4bd87;font:10px Georgia;pointer-events:none}.world-controls{position:absolute;bottom:0;left:0;right:0;padding:9px 12px;background:#080d0dd9;color:#9da394;font-size:8px;letter-spacing:1px;text-align:center;pointer-events:none}.hud-row{min-height:76px;padding:12px 15px;display:flex;align-items:center;gap:13px}.hero-token{width:38px;height:38px;display:grid;place-items:center;background:#252b23;border:1px solid #8a7049;color:#c8a86c;font:22px Georgia}.hero-name{min-width:110px}.hero-name b,.hero-name small{display:block}.hero-name b{font:600 10px Georgia;letter-spacing:1px}.hero-name small{font-size:8px;color:#899386;margin-top:5px}.hud-meter{flex:1;min-width:65px}.hud-meter label{display:flex;justify-content:space-between;font-size:8px;color:#a8aa9b;margin-bottom:6px}.hud-meter strong{font-weight:500}.hud-meter>div,.xp-line>div{height:5px;background:#29312b;overflow:hidden}.hud-meter i,.xp-line i{height:100%;display:block}.hp-fill{background:linear-gradient(90deg,#793d39,#c06d5d)}.cp-fill{background:linear-gradient(90deg,#897044,#d1b46c)}.strike-button{padding:10px 12px;background:#382d1c;border:1px solid #8d7147;color:#e2c88f;font:600 9px Georgia;letter-spacing:1px;cursor:pointer}.xp-line{display:flex;align-items:center;gap:10px;padding:0 15px 12px;font-size:8px;color:#9e987f}.xp-line>div{flex:1}.xp-line i{background:#b49a67}.dread-sidebar{display:flex;flex-direction:column}.form-switch{padding:15px;border-bottom:1px solid #303a32}.form-switch>small{font-size:9px;letter-spacing:1.4px;color:#a38b5d}.form-switch>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}.form-switch button{padding:10px 5px;background:#101714;border:1px solid #303a32;color:#8b9588;font:600 9px Georgia;cursor:pointer}.form-switch button span{display:block;font-size:16px;margin-bottom:5px}.form-switch button.selected{border-color:#b4975d;color:#e0c68d;background:#332b1e}.form-switch button.selected.wolf{border-color:#a85c56;color:#edaaa0;background:#351f20}.form-switch p{font-size:9px;color:#899487;margin:9px 0 0}.side-tabs{display:flex;justify-content:space-between;padding:14px 15px 10px;border-bottom:1px solid #252f29}.side-tabs b,.side-tabs small{font:600 9px Georgia;letter-spacing:1px;color:#b9a579}.side-tabs span{color:#7b887b;font:9px Arial;margin-left:5px}.side-tabs small{color:#667267}.equipment{padding:13px 15px}.equipment h3,.loot-list h3,.world-log h3{font:600 9px Georgia;letter-spacing:1.3px;color:#a99a75;margin:0 0 10px}.equip-slot{display:flex;align-items:center;gap:10px;padding:7px;background:#0c1210;border:1px solid #29332c;margin-bottom:5px}.equip-slot>span{width:28px;height:28px;display:grid;place-items:center;background:#202722;color:#ad9b6d;font-size:16px}.equip-slot small,.equip-slot b{display:block}.equip-slot small{font-size:7px;color:#778174;letter-spacing:1px}.equip-slot b{font:10px Georgia;margin-top:3px}.loot-list{padding:13px 15px;border-top:1px solid #29332c;flex:1}.loot-list h3{display:flex;justify-content:space-between}.loot-list h3 span{color:#788578}.empty-loot{height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8b7954;font-size:22px}.empty-loot b{font:11px Georgia;color:#b5ad98;margin-top:8px}.empty-loot small{font-size:9px;color:#7e897d;margin-top:5px}.loot-item{width:100%;display:flex;align-items:center;gap:8px;padding:8px 5px;background:transparent;border:0;border-bottom:1px solid #29332c;text-align:left;cursor:pointer}.loot-item>i{font-style:normal}.loot-item span{flex:1;min-width:0}.loot-item b,.loot-item small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.loot-item b{font:10px Georgia;color:#d4bd87}.loot-item small{font-size:8px;color:#899487;margin-top:3px}.loot-item em{font:8px Georgia;color:#a58c5b;font-style:normal}.world-log{padding:13px 15px;background:#0a100e;border-top:1px solid #29332c}.world-log h3{display:flex;justify-content:space-between}.world-log h3 span{color:#8e9a6b}.world-log p{font-size:9px;color:#899287;margin:7px 0}.dread-footer{display:flex;justify-content:space-between;padding:0 0 20px;color:#667267;font-size:8px;letter-spacing:1px}
 @media(max-width:900px){.dread-shell{padding:0 12px}.dread-layout{grid-template-columns:1fr}.dread-sidebar{min-height:500px}.world-frame{height:60vw;min-height:380px}.realm-name{display:none}}@media(max-width:520px){.dread-shell{padding:0 7px}.dread-header{height:65px}.dread-header b{font-size:16px}.build-tag{margin-left:auto;font-size:7px}.zone-heading h1{font-size:20px}.world-frame{height:420px;min-height:420px}.hud-row{flex-wrap:wrap;gap:8px}.hero-name{min-width:95px}.hud-meter{min-width:calc(50% - 15px)}.strike-button{flex:1}.world-controls{font-size:6px}.dread-footer{font-size:6px;gap:5px}.dread-footer span:nth-child(2){display:none}}
+
+/* RPG progression interface */
+.side-tabs{display:flex;gap:4px;padding:9px;border-bottom:1px solid #343b32;background:#0d1311}
+.side-tabs button{flex:1;padding:10px 4px;background:#141c18;border:1px solid #2d382e;color:#879080;font:600 9px 'DM Sans';letter-spacing:.7px;cursor:pointer}
+.side-tabs button.active{color:#e0c58c;border-color:#927447;background:#2a281e}
+.rpg-panel{padding:14px 14px 18px;min-height:440px}
+.rpg-panel h3{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;color:#c1a875;font:600 10px Cinzel;letter-spacing:1px}
+.rpg-panel h3 span{font:8px 'DM Sans';color:#849080}
+.rpg-gear{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.rpg-slot{min-width:0;text-align:left;padding:9px 8px;background:linear-gradient(140deg,#1b241e,#101613);border:1px solid #343e32;color:#c8c0aa;cursor:pointer}
+.rpg-slot small,.rpg-slot b,.rpg-slot em{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpg-slot small{font-size:8px;letter-spacing:1px;color:#788575}
+.rpg-slot b{font:10px Cinzel;margin:5px 0}
+.rpg-slot em{font:8px 'DM Sans';color:#a7a184;font-style:normal}
+.rpg-subtitle{margin-top:22px!important}
+.rpg-items{max-height:370px;overflow:auto;display:flex;flex-direction:column;gap:5px}
+.rpg-item{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:9px 7px;background:#111815;border:1px solid #29342b;color:#d4cbb7;cursor:pointer}
+.rpg-item:hover{background:#202a22;border-color:#887149}
+.rpg-item>i{font-style:normal;font-size:15px}
+.rpg-item>span{flex:1;min-width:0}
+.rpg-item b,.rpg-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rpg-item b{font:600 9px Cinzel}
+.rpg-item small{font-size:8px;color:#899386;margin-top:3px}
+.rpg-item em{font:8px 'DM Sans';font-style:normal;color:#c4a66f}
+.character-card{display:flex;align-items:center;gap:12px;padding:15px;margin-bottom:14px;border:1px solid #394437;background:radial-gradient(ellipse at 30% 20%,#34463a,#121a16 75%)}
+.character-card .portrait-rune{font:36px Cinzel;color:#c2a16a}
+.character-card b,.character-card small{display:block}
+.character-card b{font:600 12px Cinzel;color:#e3d5b9}
+.character-card small{font-size:8px;color:#929b88;margin-top:5px}
+.attribute-row{display:flex;align-items:center;padding:9px 5px;border-bottom:1px solid #28322a;color:#aab09f;font-size:10px}
+.attribute-row b{margin-left:auto;margin-right:14px;color:#e0c891;font:600 14px Cinzel}
+.attribute-row button,.skill-row button{width:26px;height:26px;border:1px solid #927448;background:#28271f;color:#e1c88e;font-size:17px;cursor:pointer}
+.attribute-row button:disabled,.skill-row button:disabled{opacity:.25;cursor:not-allowed}
+.derived-stats{margin-top:17px;padding:10px;background:#0e1511;border:1px solid #29362c}
+.derived-stats p{display:flex;justify-content:space-between;margin:6px 0;font-size:9px;color:#8f998b}
+.derived-stats b{color:#d5c293}
+.reset-save{width:100%;margin-top:16px;padding:8px;border:1px solid #63413a;background:#261b19;color:#c58d7e;font-size:8px;letter-spacing:1px;cursor:pointer}
+.skill-intro{font-size:9px;line-height:1.6;color:#929b8c;margin:0 0 15px}
+.skill-branch{margin:14px 0}
+.skill-branch h4{font:600 9px Cinzel;letter-spacing:1.3px;color:#b49a67;border-bottom:1px solid #354034;padding-bottom:7px}
+.skill-row{display:flex;gap:8px;align-items:center;padding:9px 2px;border-bottom:1px solid #273129}
+.skill-row>div{flex:1;min-width:0}
+.skill-row b,.skill-row small{display:block}
+.skill-row b{font:600 10px Cinzel;color:#d4c9ad}
+.skill-row b span{color:#b89a65}
+.skill-row small{font-size:8px;color:#879285;line-height:1.45;margin-top:4px}
+.skill-hotbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:9px 0 13px}
+.skill-hotbar button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:7px 2px;background:#121a16;border:1px solid #3b4435;color:#c9bd9c;cursor:pointer}
+.skill-hotbar button:hover{border-color:#b08b50;background:#24281f}
+.skill-hotbar kbd{font-size:8px;padding:1px 4px}
+.skill-hotbar span{font-size:7px;text-align:center;line-height:1.2}
+.skill-hotbar b{font:9px Cinzel;color:#c4a46a}
+@media(max-width:600px){.rpg-panel{padding:10px}.rpg-item{gap:5px;padding:8px 4px}.rpg-item b{font-size:8px}.rpg-item small{font-size:7px}.skill-hotbar{gap:3px}.skill-hotbar span{font-size:6px}.side-tabs button{font-size:8px}}
+
+.potion-bar{display:flex;gap:7px;margin:12px 0 7px}
+.potion-bar button{display:flex;align-items:center;gap:9px;padding:8px 11px;background:linear-gradient(180deg,#291c1a,#171211);border:1px solid #6c4038;color:#d7b6a4;font:600 9px Cinzel;cursor:pointer}
+.potion-bar button:nth-child(2){background:linear-gradient(180deg,#1d2630,#12181e);border-color:#405e75;color:#a8c6df}
+.potion-bar button b{font:600 11px Cinzel;color:#f0d39a}
+.potion-bar button:disabled{opacity:.35;cursor:not-allowed}
+.potion-bar kbd{font-size:8px;margin-left:4px}
