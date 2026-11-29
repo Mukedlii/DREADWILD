@@ -11,9 +11,9 @@ export const RARITY_COLORS:Record<ItemRarity,string>={Normal:"#c9c4b8",Magic:"#7
 export const SKILL_DEFS:Skill[]=[
 {id:"cleave",name:"Hasító csapás",branch:"Warden",level:0,max:10,cost:0,required:1,description:"Erős közelharci csapás. Minden szint növeli a fegyversebzést."},
 {id:"emberbolt",name:"Lángszilánk",branch:"Arcane",level:0,max:10,cost:8,required:1,description:"Távolsági tűzvarázslat, amely átütő sebzést okoz."},
-{id:"frostnova",name:"Fagyrobbanás",branch:"Arcane",level:0,max:10,cost:22,required:6,description:"Körkörös jégkitörés, amely minden közeli ellenfelet megsebez."},
+{id:"frostnova",name:"Fagyrobbanás",branch:"Arcane",level:0,max:10,cost:20,required:6,description:"Körkörös jégkitörés, amely minden közeli ellenfelet megsebez."},
 {id:"bloodhowl",name:"Vérüvöltés",branch:"Beast",level:0,max:10,cost:18,required:1,description:"A bestia ereje megnöveli a sebzést és visszatölti az életerőt."},
-{id:"soulrend",name:"Lélekszakítás",branch:"Beast",level:0,max:10,cost:28,required:6,description:"Gyors, brutális roham a kijelölt ellenfélre."},
+{id:"soulrend",name:"Lélekszakítás",branch:"Beast",level:0,max:10,cost:15,required:6,description:"Gyors, brutális roham a kijelölt ellenfélre."},
 {id:"ironhide",name:"Vasbőr",branch:"Warden",level:0,max:10,cost:14,required:3,description:"Ideiglenesen csökkenti a beérkező sebzést."}
 ];
 const BASES:Record<GearSlot,string[]>={weapon:["Runeblade","Grim Maul","Ashen Staff","Bloodletter"],helm:["Warden Helm","Bone Circlet","Dread Hood"],armor:["Graveplate","Thorn Hauberk","Wraith Robe"],gloves:["Ruin Grips","Blood Gauntlets","Sable Gloves"],boots:["Mourning Treads","Ironwalkers","Ash Boots"],belt:["Gloom Girdle","War Belt","Sash of Embers"],ring:["Signet of Dust","Blackened Band","Oath Ring"],amulet:["Ashen Talisman","Witch Pendant","Oath Medallion"]};
