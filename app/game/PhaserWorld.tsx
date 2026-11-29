@@ -135,7 +135,8 @@ class AshenDepths extends Phaser.Scene{
   const bar=this.add.graphics();this.mobs.push({body:c,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);c.setDepth(p.y+10);
  }
  drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);const width=m.name==="THE HOLLOW KING"?72:38,barY=m.name==="THE HOLLOW KING"?p.y-104:p.y-65;m.bar.fillRect(p.x-width/2,barY,width,5);m.bar.fillStyle(m.name==="THE HOLLOW KING"?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);m.label.setPosition(p.x,p.y-(m.name==="THE HOLLOW KING"?124:82));m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
- drinkPotion(kind:"health"|"mana"){if(kind==="health"){this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.45));this.emit({type:"log",text:"Életerő ital felhasználva."});}else{this.cp=Math.min(100,this.cp+45);this.emit({type:"log",text:"Töltet ital felhasználva."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}\n castSkill(id:string){
+ drinkPotion(kind:"health"|"mana"){if(kind==="health"){this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.45));this.emit({type:"log",text:"Életerő ital felhasználva."});}else{this.cp=Math.min(100,this.cp+45);this.emit({type:"log",text:"Töltet ital felhasználva."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}
+ castSkill(id:string){
   if(id==="emberbolt"){if(this.cp<8){this.emit({type:"log",text:"Nincs elég CP a Lángszilánkhoz."});return;}this.cp-=8;this.emit({type:"player",hp:this.hp,cp:this.cp});this.attack(0);}
   else if(id==="frostnova")this.attack(1);
   else if(id==="soulrend")this.attack(2);
