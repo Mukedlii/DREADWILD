@@ -66,9 +66,9 @@ class AshenDepths extends Phaser.Scene{
    const tree=this.add.container(p.x,p.y);
    const shadow=this.add.ellipse(0,4,42,16,0x050907,.48);
    const trunk=this.add.rectangle(0,-18,9,38,0x49382a).setStrokeStyle(1,0x211c17);
-   const crown1=this.add.triangle(-3,-48,0,-52,-27,4,25,0x263b2d).setStrokeStyle(1,0x3c5139);
-   const crown2=this.add.triangle(2,-65,0,-42,-23,10,24,0x304532).setStrokeStyle(1,0x46563a);
-   const crown3=this.add.triangle(0,-82,0,-35,-16,12,17,0x1d3026);
+   const crown1=this.add.triangle(-3,-48,0,-52,-27,4,25,4,0x263b2d).setStrokeStyle(1,0x3c5139);
+   const crown2=this.add.triangle(2,-65,0,-42,-23,10,24,10,0x304532).setStrokeStyle(1,0x46563a);
+   const crown3=this.add.triangle(0,-82,0,-35,-16,12,17,12,0x1d3026);
    tree.add([shadow,trunk,crown1,crown2,crown3]);tree.setDepth(p.y-10);
   }
   for(let i=0;i<22;i++){
