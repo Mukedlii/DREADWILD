@@ -35,7 +35,7 @@ class AshenDepths extends Phaser.Scene{
   this.cameras.main.setBounds(0,0,OX*2,OY+MAP*TW*.5+120);
   this.cameras.main.startFollow(this.hero,true,.09,.09);this.cameras.main.setZoom(1.12);
   this.cursors=this.input.keyboard!.createCursorKeys();
-  this.keys=this.input.keyboard!.addKeys("W,A,S,D,SPACE,Q,E,R,F") as Record<string,Phaser.Input.Keyboard.Key>;
+  this.keys=this.input.keyboard!.addKeys({w:Phaser.Input.Keyboard.KeyCodes.W,a:Phaser.Input.Keyboard.KeyCodes.A,s:Phaser.Input.Keyboard.KeyCodes.S,d:Phaser.Input.Keyboard.KeyCodes.D,space:Phaser.Input.Keyboard.KeyCodes.SPACE,q:Phaser.Input.Keyboard.KeyCodes.Q,e:Phaser.Input.Keyboard.KeyCodes.E,r:Phaser.Input.Keyboard.KeyCodes.R,f:Phaser.Input.Keyboard.KeyCodes.F}) as Record<string,Phaser.Input.Keyboard.Key>;
   this.input.on("pointerdown",(p:Phaser.Input.Pointer)=>{
    const wp=this.cameras.main.getWorldPoint(p.x,p.y);
    const candidates=this.mobs.filter(m=>!m.dead).map(m=>({m,p:project(m.x,m.y)})).sort((a,b)=>Phaser.Math.Distance.Between(wp.x,wp.y,a.p.x,a.p.y)-Phaser.Math.Distance.Between(wp.x,wp.y,b.p.x,b.p.y));
