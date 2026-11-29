@@ -5,7 +5,8 @@ export type GearItem = {id:string;name:string;base:string;slot:GearSlot;rarity:I
 export type SkillId = "cleave" | "emberbolt" | "frostnova" | "bloodhowl" | "soulrend" | "ironhide";
 export type Skill = {id:SkillId;name:string;branch:"Arcane"|"Beast"|"Warden";level:number;max:number;cost:number;description:string;required:number};
 export const ATTRIBUTE_LABELS:Record<HeroAttribute,string>={strength:"Erő",dexterity:"Ügyesség",vitality:"Életerő",energy:"Energia"};
-export const SLOT_LABELS:Record<GearSlot,string>={weapon:"Fegyver",helm:"Sisak",armor:"Páncél",gloves:"Kesztyű",boots:"Csizma",belt:"Öv",ring:"Gyűrű",amulet:"Amulett"};
+export const GEAR_SLOT_LABELS:Record<GearSlot,string>={weapon:"Fegyver",helm:"Sisak",armor:"Páncél",gloves:"Kesztyű",boots:"Csizma",belt:"Öv",ring:"Gyűrű",amulet:"Amulett"};
+export const SLOT_LABELS=GEAR_SLOT_LABELS;
 export const RARITY_COLORS:Record<ItemRarity,string>={Normal:"#c9c4b8",Magic:"#70a9ff",Rare:"#e7c65d",Set:"#76c878",Unique:"#d68b48"};
 export const SKILL_DEFS:Skill[]=[
 {id:"cleave",name:"Hasító csapás",branch:"Warden",level:0,max:10,cost:0,required:1,description:"Erős közelharci csapás. Minden szint növeli a fegyversebzést."},
