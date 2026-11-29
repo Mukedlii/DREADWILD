@@ -42,7 +42,7 @@ class AshenDepths extends Phaser.Scene{
    else{this.target=null;this.moveTo=unproject(wp.x,wp.y);this.moveTo.x=Phaser.Math.Clamp(this.moveTo.x,40,(MAP-1)*TW);this.moveTo.y=Phaser.Math.Clamp(this.moveTo.y,40,(MAP-1)*TW);}
   });
   const handler=()=>this.attack();window.addEventListener("dread-attack",handler);this.events.once("shutdown",()=>window.removeEventListener("dread-attack",handler));
-  this.events.on("form-change",(f:"sage"|"wolf")=>{this.form=f;this.rebuildHero();});
+  this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form&&this.cp>=25){this.cp-=25;this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
   this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
  }
  drawWorld(){
