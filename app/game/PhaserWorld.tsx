@@ -43,7 +43,7 @@ class AshenDepths extends Phaser.Scene{
    if(nearest&&Phaser.Math.Distance.Between(wp.x,wp.y,nearest.p.x,nearest.p.y)<48){this.target=nearest.m;this.moveTo={x:nearest.m.x,y:nearest.m.y};if(Phaser.Math.Distance.Between(this.heroX,this.heroY,nearest.m.x,nearest.m.y)<105)this.attack();}
    else{this.target=null;this.moveTo=unproject(wp.x,wp.y);this.moveTo.x=Phaser.Math.Clamp(this.moveTo.x,40,(MAP-1)*TW);this.moveTo.y=Phaser.Math.Clamp(this.moveTo.y,40,(MAP-1)*TW);}
   });
-  const handler=()=>this.attack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);});
+  const handler=()=>this.attack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");const potionHandler=(event:Event)=>this.drinkPotion((event as CustomEvent<{kind:"health"|"mana"}>).detail?.kind||"health");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);window.addEventListener("dread-potion",potionHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);window.removeEventListener("dread-potion",potionHandler);});
   this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form&&this.cp>=25){this.cp-=25;this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
   this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
   this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
@@ -135,7 +135,7 @@ class AshenDepths extends Phaser.Scene{
   const bar=this.add.graphics();this.mobs.push({body:c,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);c.setDepth(p.y+10);
  }
  drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);const width=m.name==="THE HOLLOW KING"?72:38,barY=m.name==="THE HOLLOW KING"?p.y-104:p.y-65;m.bar.fillRect(p.x-width/2,barY,width,5);m.bar.fillStyle(m.name==="THE HOLLOW KING"?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);m.label.setPosition(p.x,p.y-(m.name==="THE HOLLOW KING"?124:82));m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
- castSkill(id:string){
+ drinkPotion(kind:"health"|"mana"){if(kind==="health"){this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.45));this.emit({type:"log",text:"Életerő ital felhasználva."});}else{this.cp=Math.min(100,this.cp+45);this.emit({type:"log",text:"Töltet ital felhasználva."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}\n castSkill(id:string){
   if(id==="emberbolt"){if(this.cp<8){this.emit({type:"log",text:"Nincs elég CP a Lángszilánkhoz."});return;}this.cp-=8;this.emit({type:"player",hp:this.hp,cp:this.cp});this.attack(0);}
   else if(id==="frostnova")this.attack(1);
   else if(id==="soulrend")this.attack(2);
