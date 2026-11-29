@@ -58,3 +58,10 @@
 .skill-hotbar span{font-size:7px;text-align:center;line-height:1.2}
 .skill-hotbar b{font:9px Cinzel;color:#c4a46a}
 @media(max-width:600px){.rpg-panel{padding:10px}.rpg-item{gap:5px;padding:8px 4px}.rpg-item b{font-size:8px}.rpg-item small{font-size:7px}.skill-hotbar{gap:3px}.skill-hotbar span{font-size:6px}.side-tabs button{font-size:8px}}
+
+.potion-bar{display:flex;gap:7px;margin:12px 0 7px}
+.potion-bar button{display:flex;align-items:center;gap:9px;padding:8px 11px;background:linear-gradient(180deg,#291c1a,#171211);border:1px solid #6c4038;color:#d7b6a4;font:600 9px Cinzel;cursor:pointer}
+.potion-bar button:nth-child(2){background:linear-gradient(180deg,#1d2630,#12181e);border-color:#405e75;color:#a8c6df}
+.potion-bar button b{font:600 11px Cinzel;color:#f0d39a}
+.potion-bar button:disabled{opacity:.35;cursor:not-allowed}
+.potion-bar kbd{font-size:8px;margin-left:4px}
