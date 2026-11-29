@@ -23,9 +23,11 @@ class AshenDepths extends Phaser.Scene{
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
  lastAttack=0;lastPulse=0;pendingSkill=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;attackFlash=0;
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
+ init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.hp=Math.min(this.hp,this.maxHp);}
  create(){
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
+  this.drawPortal();
   this.hero=this.makeHero();this.add.existing(this.hero);
   this.heroShadow=this.add.ellipse(0,0,28,12,0x000000,.42);this.heroShadow.setDepth(2);
   this.hero.setDepth(20);
@@ -47,6 +49,7 @@ class AshenDepths extends Phaser.Scene{
   this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
  }
  drawWorld(){
+  if(this.inDungeon){this.drawDungeon();return;}
   const g=this.add.graphics();
   // Deep forest floor, hand-drawn isometric tiles.
   for(let y=0;y<MAP;y++)for(let x=0;x<MAP;x++){
@@ -115,7 +118,10 @@ class AshenDepths extends Phaser.Scene{
  rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);}
  spawnMobs(){
   const defs=[{name:"Rotfang",kind:0,hp:72,speed:64,damage:7},{name:"Mire Stalker",kind:1,hp:92,speed:53,damage:9},{name:"Ash Brute",kind:2,hp:170,speed:35,damage:15},{name:"Grave Warden",kind:3,hp:245,speed:42,damage:18}];
-  for(let i=0;i<12;i++){const d=defs[i%4],x=Phaser.Math.Between(3,MAP-3)*TW,y=Phaser.Math.Between(3,MAP-3)*TW;this.makeMob(d.name,d.kind,d.hp,d.speed,d.damage,x,y);}this.makeMob("THE HOLLOW KING",3,920,34,29,MAP*TW*.5,4*TW);
+  const rooms=[[5,14],[8,12],[11,14],[15,12],[18,8],[20,6],[13,5],[20,11],[16,16],[9,16],[5,12],[11,9],[17,9],[19,12],[14,17],[8,9],[12,7]];
+  const count=this.inDungeon?17:12;
+  for(let i=0;i<count;i++){const d=defs[i%4],pos=this.inDungeon?rooms[i]:[Phaser.Math.Between(3,MAP-3),Phaser.Math.Between(3,MAP-3)],x=pos[0]*TW,y=pos[1]*TW;this.makeMob(d.name,d.kind,Math.floor(d.hp*(1+(this.dungeonFloor-1)*.35)),d.speed,d.damage+this.dungeonFloor*2,x,y);}
+  if(this.inDungeon)this.makeMob("THE HOLLOW KING",3,920*this.dungeonFloor,34,29*this.dungeonFloor,13*TW,4*TW);
  }
  makeMob(name:string,kind:number,hp:number,speed:number,damage:number,x:number,y:number){
   const p=project(x,y),c=this.add.container(p.x,p.y),g=this.add.graphics();
