@@ -21,7 +21,7 @@ class AshenDepths extends Phaser.Scene{
  heroX=MAP*TW/2;heroY=MAP*TH;hp=180;cp=35;form:"sage"|"wolf"="sage";
  mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
- lastAttack=0;lastSkill=0;lastPulse=0;emit:(e:GameEvent)=>void;attackFlash=0;
+ lastAttack=0;lastPulse=0;pendingSkill=0;emit:(e:GameEvent)=>void;attackFlash=0;
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf"){super("AshenDepths");this.emit=emit;this.form=form;}
  create(){
   this.cameras.main.setBackgroundColor("#090d0b");
@@ -115,7 +115,7 @@ class AshenDepths extends Phaser.Scene{
    const center=project(this.heroX,this.heroY);const ring=this.add.circle(center.x,center.y,12,0x79a9c5,.22).setStrokeStyle(4,0x9ccac8,.8);this.tweens.add({targets:ring,scale:7,alpha:0,duration:420,onComplete:()=>ring.destroy()});
    alive.filter(a=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*2.6).forEach(a=>this.damageMob(a,Phaser.Math.Between(38,54)));this.emit({type:"log",text:this.form==="wolf"?"Véres körkarmolás!":"Fagyott rúnakitörés!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
   }
-  if(skill===2){if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a rúnacsapáshoz."});return;}if(dist>TW*6){this.moveTo={x:m.x,y:m.y};this.target=m;return;}this.cp-=15;this.damageMob(m,Phaser.Math.Between(54,78));this.emit({type:"log",text:"Ősi rúnacsapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
+  if(skill===2){if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a rúnacsapáshoz."});return;}if(dist>TW*6){this.moveTo={x:m.x,y:m.y};this.target=m;this.pendingSkill=2;return;}this.cp-=15;this.damageMob(m,Phaser.Math.Between(54,78));this.emit({type:"log",text:"Ősi rúnacsapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
   const range=this.form==="wolf"?TW*1.65:TW*6;
   if(dist>range){this.target=m;this.moveTo={x:m.x,y:m.y};this.emit({type:"log",text:"Közelebb kell kerülnöd a célponthoz."});return;}
   const a=project(this.heroX,this.heroY),b=project(m.x,m.y);
@@ -133,7 +133,7 @@ class AshenDepths extends Phaser.Scene{
   if(this.keys.a.isDown||this.cursors.left.isDown)dx--;if(this.keys.d.isDown||this.cursors.right.isDown)dx++;if(this.keys.w.isDown||this.cursors.up.isDown)dy--;if(this.keys.s.isDown||this.cursors.down.isDown)dy++;
   const speed=this.form==="wolf"?205:165;
   if(dx||dy){const l=Math.hypot(dx,dy);this.heroX=Phaser.Math.Clamp(this.heroX+dx/l*speed*dt,40,(MAP-1)*TW);this.heroY=Phaser.Math.Clamp(this.heroY+dy/l*speed*dt,40,(MAP-1)*TW);this.moveTo=null;this.target=null;}
-  else if(this.moveTo){const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);if(d>9){this.heroX+=vx/d*speed*dt;this.heroY+=vy/d*speed*dt;}else{this.moveTo=null;if(this.target&&Phaser.Math.Distance.Between(this.heroX,this.heroY,this.target.x,this.target.y)<(this.form==="wolf"?TW*1.65:TW*6))this.attack();}}
+  else if(this.moveTo){const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);if(d>9){this.heroX+=vx/d*speed*dt;this.heroY+=vy/d*speed*dt;}else{this.moveTo=null;if(this.target&&Phaser.Math.Distance.Between(this.heroX,this.heroY,this.target.x,this.target.y)<(this.form==="wolf"?TW*1.65:TW*6)){const skill=this.pendingSkill;this.pendingSkill=0;this.attack(skill);}}}
   if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
