@@ -6,7 +6,7 @@ import type {GameEvent} from "./game/PhaserWorld";
 const PhaserWorld=dynamic(()=>import("./game/PhaserWorld"),{ssr:false});
 type Tab="inventory"|"character"|"skills";
 export default function Home(){
- const [save,setSave]=useState<CharacterSave>(NEW_SAVE),[ready,setReady]=useState(false),[form,setForm]=useState<"sage"|"wolf">("sage"),[hp,setHp]=useState(180),[cp,setCp]=useState(35),[tab,setTab]=useState<Tab>("inventory"),[toast,setToast]=useState("A hamuösvény mélyén valami felébred."),[log,setLog]=useState<string[]>(["A vadászat elkezdődött.","Találd meg a régi katakomba bejáratát."]);
+ const [save,setSave]=useState<CharacterSave>(NEW_SAVE),[ready,setReady]=useState(false),[form,setForm]=useState<"sage"|"wolf">("sage"),[hp,setHp]=useState(260),[cp,setCp]=useState(35),[tab,setTab]=useState<Tab>("inventory"),[toast,setToast]=useState("A hamuösvény mélyén valami felébred."),[log,setLog]=useState<string[]>(["A vadászat elkezdődött.","Találd meg a régi katakomba bejáratát."]);
  const stats=useMemo(()=>totals(save),[save]);const skillLevels=useMemo(()=>Object.fromEntries(save.skills.map(s=>[s.id,s.level])),[save.skills]);
  useEffect(()=>{try{const raw=localStorage.getItem("dreadwild-save-v1");if(raw){const parsed=JSON.parse(raw) as CharacterSave;setSave({...NEW_SAVE,...parsed,attributes:{...NEW_SAVE.attributes,...parsed.attributes},skills:parsed.skills?.length?parsed.skills:NEW_SAVE.skills});}}catch{}setReady(true);},[]);
  useEffect(()=>{if(ready)localStorage.setItem("dreadwild-save-v1",JSON.stringify(save));},[save,ready]);
@@ -17,7 +17,7 @@ export default function Home(){
  const cast=(id:SkillId)=>{window.dispatchEvent(new CustomEvent("dread-skill",{detail:{id}}));};
  const equip=(item:GearItem)=>setSave(v=>equipItem(v,item));
  const unequip=(slot:GearSlot)=>setSave(v=>{const item=v.equipment[slot];if(!item)return v;const equipment={...v.equipment};delete equipment[slot];return{...v,equipment,inventory:[item,...v.inventory]};});
- const reset=()=>{if(confirm("Biztosan törlöd a helyi karaktermentést?")){localStorage.removeItem("dreadwild-save-v1");setSave(NEW_SAVE);setHp(180);setCp(35);}};
+ const reset=()=>{if(confirm("Biztosan törlöd a helyi karaktermentést?")){localStorage.removeItem("dreadwild-save-v1");setSave(NEW_SAVE);setHp(260);setCp(35);}};
  return <main className="dread-shell"><header className="dread-header"><div className="dread-logo">D</div><div><b>DREADWILD</b><small>ASHES OF THE FORSAKEN</small></div><div className="realm-name"><i/> THE ASHEN MARCHES · ACT I</div><span className="build-tag">ACTION RPG · 0.3</span></header>
  <section className="dread-layout"><div className="world-column"><div className="zone-heading"><div><small>ACT I · THE ASHEN MARCHES</small><h1>The Forsaken Wilds</h1></div><span>{save.kills} KILLS</span></div>
  <div className="world-frame"><PhaserWorld form={form} onEvent={onEvent} stats={{damage:stats.damage,maxHp:stats.maxHp,armor:stats.armor}} skills={skillLevels} /><div className="world-overlay"><b>THE ASHEN MARCHES</b><small>Hunt the corrupted. Claim their relics.</small></div><div className="world-toast">{toast}</div><div className="world-controls">KATTINTÁS · MOZGÁS / CÉLZÁS &nbsp; WASD · MOZGÁS &nbsp; SPACE · TÁMADÁS &nbsp; Q · TERÜLETI SKILL &nbsp; R · RÚNACSAPÁS</div></div>
