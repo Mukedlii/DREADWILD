@@ -107,7 +107,7 @@ class AshenDepths extends Phaser.Scene{
  }
  drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);m.bar.fillRect(p.x-19,p.y-65,38,4);m.bar.fillStyle(m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-19,p.y-65,38*Math.max(0,m.hp/m.maxHp),4);m.label.setPosition(p.x,p.y-82);m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
  castSkill(id:string){
-  if(id==="emberbolt")this.attack(0);
+  if(id==="emberbolt"){if(this.cp<8){this.emit({type:"log",text:"Nincs elég CP a Lángszilánkhoz."});return;}this.cp-=8;this.emit({type:"player",hp:this.hp,cp:this.cp});this.attack(0);}
   else if(id==="frostnova")this.attack(1);
   else if(id==="soulrend")this.attack(2);
   else if(id==="cleave")this.attack(3);
