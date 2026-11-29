@@ -104,7 +104,8 @@ class AshenDepths extends Phaser.Scene{
   portal.setDepth(p.y+8);this.tweens.add({targets:portal,alpha:{from:.82,to:1},yoyo:true,repeat:-1,duration:1100});
   this.add.text(p.x,p.y-58,this.inDungeon?"EXIT TO THE WILDS":"ENTER THE HOLLOW CRYPT",{fontFamily:"Georgia",fontSize:"10px",color:"#d5b987",stroke:"#080b09",strokeThickness:4}).setOrigin(.5).setDepth(p.y+20);
  }
- isDungeonWalkable(x:number,y:number){if(!this.inDungeon)return true;const tx=Math.floor(x/TW),ty=Math.floor(y/TW);return (tx>=3&&tx<=9&&ty>=11&&ty<=17)||(tx>=8&&tx<=18&&ty>=8&&ty<=18)||(tx>=16&&tx<=23&&ty>=3&&ty<=10)||(tx>=10&&tx<=16&&ty>=2&&ty<=9)||(tx>=18&&tx<=23&&ty>=8&&ty<=13);}\n makeHero(){
+ isDungeonWalkable(x:number,y:number){if(!this.inDungeon)return true;const tx=Math.floor(x/TW),ty=Math.floor(y/TW);return (tx>=3&&tx<=9&&ty>=11&&ty<=17)||(tx>=8&&tx<=18&&ty>=8&&ty<=18)||(tx>=16&&tx<=23&&ty>=3&&ty<=10)||(tx>=10&&tx<=16&&ty>=2&&ty<=9)||(tx>=18&&tx<=23&&ty>=8&&ty<=13);}
+ makeHero(){
   const c=this.add.container(0,0);
   const shadow=this.add.ellipse(0,8,34,14,0x000000,.48);
   const legs=this.add.graphics();legs.fillStyle(0x252323);legs.fillRoundedRect(-10,-2,8,19,3);legs.fillRoundedRect(2,-2,8,19,3);legs.fillStyle(0x6a4934);legs.fillRoundedRect(-12,12,11,6,2);legs.fillRoundedRect(1,12,11,6,2);
