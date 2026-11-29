@@ -7,7 +7,7 @@ export type GameEvent =
  | {type:"kill";name:string}
  | {type:"loot"}
  | {type:"log";text:string};
-type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void};
+type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void;stats:{damage:number;maxHp:number;armor:number};skills:Record<string,number>};
 type Mob={body:Phaser.GameObjects.Container;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hp:number;maxHp:number;name:string;speed:number;damage:number;last:number;dead:boolean;kind:number};
 type Drop={body:Phaser.GameObjects.Container;x:number;y:number};
 
@@ -21,8 +21,8 @@ class AshenDepths extends Phaser.Scene{
  heroX=MAP*TW/2;heroY=MAP*TH;hp=180;cp=35;form:"sage"|"wolf"="sage";
  mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
- lastAttack=0;lastPulse=0;pendingSkill=0;emit:(e:GameEvent)=>void;attackFlash=0;
- constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf"){super("AshenDepths");this.emit=emit;this.form=form;}
+ lastAttack=0;lastPulse=0;pendingSkill=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;attackFlash=0;
+ constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
  create(){
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
@@ -41,8 +41,8 @@ class AshenDepths extends Phaser.Scene{
    if(nearest&&Phaser.Math.Distance.Between(wp.x,wp.y,nearest.p.x,nearest.p.y)<48){this.target=nearest.m;this.moveTo={x:nearest.m.x,y:nearest.m.y};if(Phaser.Math.Distance.Between(this.heroX,this.heroY,nearest.m.x,nearest.m.y)<105)this.attack();}
    else{this.target=null;this.moveTo=unproject(wp.x,wp.y);this.moveTo.x=Phaser.Math.Clamp(this.moveTo.x,40,(MAP-1)*TW);this.moveTo.y=Phaser.Math.Clamp(this.moveTo.y,40,(MAP-1)*TW);}
   });
-  const handler=()=>this.attack();window.addEventListener("dread-attack",handler);this.events.once("shutdown",()=>window.removeEventListener("dread-attack",handler));
-  this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form&&this.cp>=25){this.cp-=25;this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
+  const handler=()=>this.attack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);});
+  this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form&&this.cp>=25){this.cp-=25;this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});\n  this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
   this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
  }
  drawWorld(){
@@ -105,7 +105,7 @@ class AshenDepths extends Phaser.Scene{
   const bar=this.add.graphics();this.mobs.push({body:c,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);c.setDepth(p.y+10);
  }
  drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);m.bar.fillRect(p.x-19,p.y-65,38,4);m.bar.fillStyle(m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-19,p.y-65,38*Math.max(0,m.hp/m.maxHp),4);m.label.setPosition(p.x,p.y-82);m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
- attack(skill=0){
+ castSkill(id:string){\n  if(id==="emberbolt")this.attack(0);\n  else if(id==="frostnova")this.attack(1);\n  else if(id==="soulrend")this.attack(2);\n  else if(id==="cleave")this.attack(3);\n  else if(id==="bloodhowl"||id==="ironhide"){const cost=id==="bloodhowl"?18:14;if(this.cp<cost){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}this.cp-=cost;if(id==="bloodhowl"){this.damageMultiplier=1.65;this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.22));this.time.delayedCall(8000,()=>this.damageMultiplier=1);this.emit({type:"log",text:"Vérüvöltés! Megnövekedett sebzés és életerő."});}else{this.damageReduction=.55;this.time.delayedCall(8000,()=>this.damageReduction=0);this.emit({type:"log",text:"Vasbőr! Csökkentett beérkező sebzés."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}\n }\n attack(skill=0){
   const now=this.time.now;if(now-this.lastAttack<360)return;this.lastAttack=now;
   const alive=this.mobs.filter(m=>!m.dead);const m=this.target&&!this.target.dead?this.target:alive.sort((a,b)=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)-Phaser.Math.Distance.Between(this.heroX,this.heroY,b.x,b.y))[0];
   if(!m){this.emit({type:"log",text:"Nincs célpont a közelben."});return;}
@@ -113,9 +113,9 @@ class AshenDepths extends Phaser.Scene{
   if(skill===1){
    if(this.cp<20){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}this.cp-=20;
    const center=project(this.heroX,this.heroY);const ring=this.add.circle(center.x,center.y,12,0x79a9c5,.22).setStrokeStyle(4,0x9ccac8,.8);this.tweens.add({targets:ring,scale:7,alpha:0,duration:420,onComplete:()=>ring.destroy()});
-   alive.filter(a=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*2.6).forEach(a=>this.damageMob(a,Phaser.Math.Between(38,54)));this.emit({type:"log",text:this.form==="wolf"?"Véres körkarmolás!":"Fagyott rúnakitörés!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
+   alive.filter(a=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*2.6).forEach(a=>this.damageMob(a,Math.floor((38+this.skillLevels.frostnova*8)*this.damageMultiplier)));this.emit({type:"log",text:this.form==="wolf"?"Véres körkarmolás!":"Fagyott rúnakitörés!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
   }
-  if(skill===2){if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a rúnacsapáshoz."});return;}if(dist>TW*6){this.moveTo={x:m.x,y:m.y};this.target=m;this.pendingSkill=2;return;}this.cp-=15;this.damageMob(m,Phaser.Math.Between(54,78));this.emit({type:"log",text:"Ősi rúnacsapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
+  if(skill===3){const melee=this.mobs.filter(a=>!a.dead&&Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*1.7);if(!melee.length){this.emit({type:"log",text:"Nincs ellenfél a közelben."});return;}melee.forEach(a=>this.damageMob(a,Math.floor((this.damageBonus+22+this.skillLevels.cleave*7)*this.damageMultiplier)));this.cp=Math.min(100,this.cp+4);this.emit({type:"log",text:"Hasító csapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}\n  if(skill===2){if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a rúnacsapáshoz."});return;}if(dist>TW*6){this.moveTo={x:m.x,y:m.y};this.target=m;this.pendingSkill=2;return;}this.cp-=15;this.damageMob(m,Math.floor((54+this.skillLevels.soulrend*10+this.damageBonus)*this.damageMultiplier));this.emit({type:"log",text:"Ősi rúnacsapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
   const range=this.form==="wolf"?TW*1.65:TW*6;
   if(dist>range){this.target=m;this.moveTo={x:m.x,y:m.y};this.emit({type:"log",text:"Közelebb kell kerülnöd a célponthoz."});return;}
   const a=project(this.heroX,this.heroY),b=project(m.x,m.y);
@@ -125,7 +125,7 @@ class AshenDepths extends Phaser.Scene{
    const slash=this.add.arc(b.x,b.y-24,28,205,340,false,0xe6d2a0,.8).setStrokeStyle(5,0xd5a47a);this.tweens.add({targets:slash,alpha:0,scale:1.5,duration:180,onComplete:()=>slash.destroy()});
    this.tweens.add({targets:this.hero,x:a.x+(b.x-a.x)*.12,y:a.y+(b.y-a.y)*.12,duration:80,yoyo:true});
   }
-  this.damageMob(m,Phaser.Math.Between(this.form==="wolf"?29:20,this.form==="wolf"?43:32));this.cp=Math.min(100,this.cp+5);this.emit({type:"player",hp:this.hp,cp:this.cp});
+  this.damageMob(m,Math.floor((this.form==="wolf"?39:27)+this.damageBonus+(this.form==="wolf"?this.skillLevels.cleave*5:this.skillLevels.emberbolt*6))*this.damageMultiplier);this.cp=Math.min(100,this.cp+5);this.emit({type:"player",hp:this.hp,cp:this.cp});
  }
  damageMob(m:Mob,damage:number){if(m.dead)return;m.hp=Math.max(0,m.hp-damage);this.drawMobBar(m);const p=project(m.x,m.y),hit=this.add.circle(p.x,p.y-25,17,0xd69b69,.42);this.tweens.add({targets:hit,alpha:0,scale:1.7,duration:180,onComplete:()=>hit.destroy()});if(m.hp<=0){m.dead=true;m.body.setVisible(false);m.bar.setVisible(false);m.label.setVisible(false);this.emit({type:"kill",name:m.name});if(Math.random()<.78){const d=this.add.container(p.x,p.y);d.add([this.add.ellipse(0,3,24,9,0x000000,.5),this.add.star(0,-5,4,5,11,0x9bc4bc).setStrokeStyle(2,0xe7d19a)]);d.setDepth(p.y+4);this.drops.push({body:d,x:m.x,y:m.y});}this.time.delayedCall(10000,()=>{m.x=Phaser.Math.Between(3,MAP-3)*TW;m.y=Phaser.Math.Between(3,MAP-3)*TW;m.hp=m.maxHp;m.dead=false;m.body.setVisible(true);m.bar.setVisible(true);m.label.setVisible(true);const q=project(m.x,m.y);m.body.setPosition(q.x,q.y);this.drawMobBar(m);});}}
  update(time:number,delta:number){
@@ -138,10 +138,10 @@ class AshenDepths extends Phaser.Scene{
   if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
-  for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);if(d<9*TW&&d>TW*.85){const vx=this.heroX-m.x,vy=this.heroY-m.y;m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;}else if(d<=TW*.85&&time-m.last>1050){m.last=time;this.hp=Math.max(0,this.hp-m.damage);this.emit({type:"player",hp:this.hp,cp:this.cp});if(this.hp<=0){this.hp=180;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}}const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);this.drawMobBar(m);}
+  for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);if(d<9*TW&&d>TW*.85){const vx=this.heroX-m.x,vy=this.heroY-m.y;m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;}else if(d<=TW*.85&&time-m.last>1050){m.last=time;this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));this.emit({type:"player",hp:this.hp,cp:this.cp});if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}}const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);this.drawMobBar(m);}
   const hp=project(this.heroX,this.heroY);this.hero.setPosition(hp.x,hp.y+Math.sin(time/170)*1.5);this.hero.setDepth(hp.y+25);this.heroShadow.setPosition(hp.x,hp.y+10);this.heroShadow.setDepth(hp.y+1);
   this.drops=this.drops.filter(d=>{if(Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y)<TW*.65){d.body.destroy();this.emit({type:"loot"});return false;}return true;});
   if(time-this.lastPulse>180){this.lastPulse=time;this.cp=Math.min(100,this.cp+.18);this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
 }
-export default function PhaserWorld({form,onEvent}:Props){const host=useRef<HTMLDivElement>(null),game=useRef<Phaser.Game|null>(null),cb=useRef(onEvent);cb.current=onEvent;useEffect(()=>{if(!host.current)return;const scene=new AshenDepths(e=>cb.current(e),form);game.current=new Phaser.Game({type:Phaser.AUTO,parent:host.current,width:960,height:600,backgroundColor:"#090d0b",scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false},scene});return()=>{game.current?.destroy(true);game.current=null;};},[]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("form-change",form);},[form]);return <div ref={host} className="phaser-host" aria-label="DREADWILD izometrikus akció-RPG világ"/>;}
+export default function PhaserWorld({form,onEvent,stats,skills}:Props){const host=useRef<HTMLDivElement>(null),game=useRef<Phaser.Game|null>(null),cb=useRef(onEvent);cb.current=onEvent;useEffect(()=>{if(!host.current)return;const scene=new AshenDepths(e=>cb.current(e),form,stats,skills);game.current=new Phaser.Game({type:Phaser.AUTO,parent:host.current,width:960,height:600,backgroundColor:"#090d0b",scale:{mode:Phaser.Scale.RESIZE,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false},scene});return()=>{game.current?.destroy(true);game.current=null;};},[]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("form-change",form);},[form]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",{...stats,skills});},[stats.damage,stats.maxHp,stats.armor,skills]);return <div ref={host} className="phaser-host" aria-label="DREADWILD izometrikus akció-RPG világ"/>;}
