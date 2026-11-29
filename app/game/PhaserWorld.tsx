@@ -19,7 +19,7 @@ class AshenDepths extends Phaser.Scene{
  hero!:Phaser.GameObjects.Container;
  heroShadow!:Phaser.GameObjects.Ellipse;
  heroX=MAP*TW/2;heroY=MAP*TH;hp=180;cp=35;form:"sage"|"wolf"="sage";
- mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;
+ mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;inDungeon=false;dungeonFloor=1;portalX=MAP*TW/2;portalY=MAP*TH+108;
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
  lastAttack=0;lastPulse=0;pendingSkill=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;attackFlash=0;
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
@@ -78,6 +78,28 @@ class AshenDepths extends Phaser.Scene{
   }
   // Fog pools soften the edge of the playable clearing.
   for(let i=0;i<18;i++){const x=Phaser.Math.Between(100,OX*2-100),y=Phaser.Math.Between(100,OY+MAP*TW*.5);this.add.ellipse(x,y,Phaser.Math.Between(65,150),Phaser.Math.Between(20,50),0x9ca08a,.035).setDepth(1);}
+ }
+ drawDungeon(){
+  const g=this.add.graphics();
+  const inside=(x:number,y:number)=>((x>=3&&x<=9&&y>=11&&y<=17)||(x>=8&&x<=18&&y>=8&&y<=18)||(x>=16&&x<=23&&y>=3&&y<=10)||(x>=10&&x<=16&&y>=2&&y<=9)||(x>=18&&x<=23&&y>=8&&y<=13));
+  for(let y=0;y<MAP;y++)for(let x=0;x<MAP;x++){
+   const p=project(x*TW,y*TW);
+   if(inside(x,y)){
+    const shade=(x*11+y*7)%5,tones=[0x34342f,0x3b3932,0x302f2b,0x403b32,0x363832];
+    g.fillStyle(tones[shade],1);g.fillPoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);
+    g.lineStyle(1,0x7d725b,.2);g.strokePoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);
+    if((x*13+y*5)%9===0){g.fillStyle(0x171b1b,.55);g.fillCircle(p.x+4,p.y-2,3);}
+    if(!inside(x,y-1)||!inside(x+1,y)){g.fillStyle(0x171b1a,.9);g.fillPoints([{x:p.x-TW/2,y:p.y-2},{x:p.x,y:p.y+TH/2-2},{x:p.x,y:p.y+TH/2+13},{x:p.x-TW/2,y:p.y+13}],true);}
+   }else if((x+y)%2===0){g.fillStyle(0x090d0d,.55);g.fillPoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);}
+  }
+  for(const [x,y] of [[5,13],[20,6],[13,4],[20,11],[8,16]]){const p=project(x*TW,y*TW);const pillar=this.add.container(p.x,p.y);pillar.add([this.add.ellipse(0,6,35,13,0x050707,.6),this.add.rectangle(0,-24,23,48,0x514b3e).setStrokeStyle(2,0x201f1b),this.add.rectangle(0,-50,31,9,0x72654e).setStrokeStyle(2,0x28251f),this.add.ellipse(0,-53,18,6,0xb29b70,.15)]);pillar.setDepth(p.y+5);}
+  const title=this.add.text(OX,35,"THE HOLLOW CRYPT · FLOOR "+this.dungeonFloor,{fontFamily:"Georgia",fontSize:"15px",color:"#c8ad7b",stroke:"#090b0a",strokeThickness:5}).setOrigin(.5);title.setDepth(10000);
+ }
+ drawPortal(){
+  const p=project(this.portalX,this.portalY),portal=this.add.container(p.x,p.y);
+  portal.add([this.add.ellipse(0,7,72,25,0x000000,.65),this.add.ellipse(0,-7,43,17,0x34251f,.95).setStrokeStyle(4,0x92704c),this.add.ellipse(0,-14,31,12,0x7e3f61,.55).setStrokeStyle(3,0xc17a8c,.9),this.add.ellipse(0,-15,19,7,0xb56d88,.25)]);
+  portal.setDepth(p.y+8);this.tweens.add({targets:portal,alpha:{from:.82,to:1},yoyo:true,repeat:-1,duration:1100});
+  this.add.text(p.x,p.y-58,this.inDungeon?"EXIT TO THE WILDS":"ENTER THE HOLLOW CRYPT",{fontFamily:"Georgia",fontSize:"10px",color:"#d5b987",stroke:"#080b09",strokeThickness:4}).setOrigin(.5).setDepth(p.y+20);
  }
  makeHero(){
   const c=this.add.container(0,0);
@@ -143,7 +165,7 @@ class AshenDepths extends Phaser.Scene{
   const speed=this.form==="wolf"?205:165;
   if(dx||dy){const l=Math.hypot(dx,dy);this.heroX=Phaser.Math.Clamp(this.heroX+dx/l*speed*dt,40,(MAP-1)*TW);this.heroY=Phaser.Math.Clamp(this.heroY+dy/l*speed*dt,40,(MAP-1)*TW);this.moveTo=null;this.target=null;}
   else if(this.moveTo){const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);if(d>9){this.heroX+=vx/d*speed*dt;this.heroY+=vy/d*speed*dt;}else{this.moveTo=null;if(this.target&&Phaser.Math.Distance.Between(this.heroX,this.heroY,this.target.x,this.target.y)<(this.form==="wolf"?TW*1.65:TW*6)){const skill=this.pendingSkill;this.pendingSkill=0;this.attack(skill);}}}
-  if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
+  if(Phaser.Input.Keyboard.JustDown(this.keys.f)){if(Phaser.Math.Distance.Between(this.heroX,this.heroY,this.portalX,this.portalY)<TW*3){this.emit({type:"log",text:this.inDungeon?"Visszatértél a vadonba.":"Beléptél a Hollow Crypt katakombába."});this.scene.restart({dungeon:!this.inDungeon,floor:this.inDungeon?this.dungeonFloor:this.dungeonFloor+1});return;}else this.emit({type:"log",text:"A portál túl messze van. Keresd a lila kaput."});}\n  if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
