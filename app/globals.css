@@ -124,3 +124,8 @@
 .inventory-hint{font-size:8px;line-height:1.5;color:#8b9182;margin:9px 1px 0}
 @media(max-width:900px){.world-frame{height:68vw;min-height:460px}}
 @media(max-width:600px){.world-frame{height:570px;min-height:570px}.diablo-hud{grid-template-columns:65px minmax(0,1fr) 65px;gap:5px;padding:0 5px;bottom:26px}.d2-orb{width:58px;height:58px;border-width:4px}.orb-wrap{min-height:78px}.orb-wrap>b{top:24px;font-size:12px}.orb-wrap>small{font-size:6px}.d2-center-hud{padding:6px 4px}.d2-skillbar{gap:3px}.d2-skillbar button{width:29px;height:31px;padding:0}.d2-skillbar button span{font-size:15px}.d2-action-row{gap:3px}.d2-action-row button{font-size:6px;padding:5px 4px}.world-toast{bottom:100px;font-size:8px}.world-controls{font-size:5px;padding:5px}.paperdoll{grid-template-columns:minmax(0,1fr) 94px minmax(0,1fr);gap:5px;padding:8px 5px}.paperdoll-figure{transform:scale(.88);transform-origin:center}.paper-slot-button{min-height:59px}.bag-cell i{font-size:18px}.bag-cell small{font-size:5px}}
+
+/* Actual in-game rogue render in the paper-doll preview */
+.paperdoll-figure{background-image:url('/characters/dreadwild-rogue.svg');background-repeat:no-repeat;background-size:400% 400%;background-position:0 0;filter:drop-shadow(0 8px 7px #000);height:194px;width:112px}
+.paperdoll-figure:before{content:"";position:absolute;bottom:1px;left:20px;width:72px;height:15px;border-radius:50%;background:#0009;filter:blur(4px)}
+.paperdoll-figure .figure-helm,.paperdoll-figure .figure-body,.paperdoll-figure .figure-arm,.paperdoll-figure .figure-leg{display:none}
