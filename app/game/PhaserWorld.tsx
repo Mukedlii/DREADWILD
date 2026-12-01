@@ -8,7 +8,7 @@ export type GameEvent =
  | {type:"loot"}
  | {type:"log";text:string};
 type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void;stats:{damage:number;maxHp:number;armor:number};skills:Record<string,number>};
-type Mob={body:Phaser.GameObjects.Container;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hp:number;maxHp:number;name:string;speed:number;damage:number;last:number;dead:boolean;kind:number};
+type Mob={body:Phaser.GameObjects.Container|Phaser.GameObjects.Sprite;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hp:number;maxHp:number;name:string;speed:number;damage:number;last:number;dead:boolean;kind:number};
 type Drop={body:Phaser.GameObjects.Container;x:number;y:number};
 
 const TW=64,TH=32,MAP=26,OX=832,OY=40;
@@ -26,12 +26,15 @@ class AshenDepths extends Phaser.Scene{
  init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.hp=Math.min(this.hp,this.maxHp);}
  preload(){
   this.load.spritesheet("hero-rogue","/characters/dreadwild-rogue.svg",{frameWidth:128,frameHeight:128});
+  this.load.image("ashen-world","/world/ashen-marches.svg");
+  this.load.spritesheet("enemy-sheet","/characters/dreadwild-enemies.svg",{frameWidth:128,frameHeight:128});
  }
  create(){
   this.anims.create({key:"hero-idle",frames:this.anims.generateFrameNumbers("hero-rogue",{start:0,end:3}),frameRate:5,repeat:-1});
   this.anims.create({key:"hero-walk",frames:this.anims.generateFrameNumbers("hero-rogue",{start:4,end:7}),frameRate:8,repeat:-1});
   this.anims.create({key:"hero-run",frames:this.anims.generateFrameNumbers("hero-rogue",{start:8,end:11}),frameRate:12,repeat:-1});
   this.anims.create({key:"hero-attack",frames:this.anims.generateFrameNumbers("hero-rogue",{start:12,end:15}),frameRate:15,repeat:0});
+  for(let k=0;k<4;k++)this.anims.create({key:"enemy-idle-"+k,frames:this.anims.generateFrameNumbers("enemy-sheet",{start:k*4,end:k*4+3}),frameRate:4+k,repeat:-1});
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
   this.drawPortal();
@@ -57,37 +60,16 @@ class AshenDepths extends Phaser.Scene{
  }
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
-  const g=this.add.graphics();
-  // Deep forest floor, hand-drawn isometric tiles.
-  for(let y=0;y<MAP;y++)for(let x=0;x<MAP;x++){
-   const p=project(x*TW,y*TW),tone=(x*17+y*31)%9;
-   const colors=[0x202a23,0x242e26,0x1b2621,0x293027,0x222b24,0x1c2822,0x283027,0x202820,0x252c23];
-   g.fillStyle(colors[tone],1);g.fillPoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);
-   g.lineStyle(1,0x465044,.17);g.strokePoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);
-   if((x*13+y*7)%11===0){g.fillStyle(0x59604a,.22);g.fillCircle(p.x+((x%3)-1)*8,p.y+((y%3)-1)*4,1.5);}
-   if((x*7+y*19)%23===0){g.lineStyle(2,0x111914,.6);g.lineBetween(p.x-9,p.y+4,p.x-3,p.y-2);g.lineBetween(p.x+5,p.y+5,p.x+11,p.y-1);}
+  this.add.image(832,480,"ashen-world").setDisplaySize(1664,960).setDepth(0);
+  // Ambient ground mist and torch pools blend the painted scene into the playable world.
+  for(let i=0;i<13;i++){
+   const x=Phaser.Math.Between(90,1570),y=Phaser.Math.Between(120,850);
+   this.add.ellipse(x,y,Phaser.Math.Between(90,180),Phaser.Math.Between(22,48),0x9ca08a,.045).setDepth(1);
   }
-  // Worn stone trail winding through the forest.
-  for(let i=0;i<19;i++){const gx=3+i*.9,gy=19-Math.sin(i*.32)*3,p=project(gx*TW,gy*TW);g.fillStyle(i%2?0x4a4b3d:0x555344,.7);g.fillPoints([{x:p.x,y:p.y-10},{x:p.x+17,y:p.y},{x:p.x,y:p.y+8},{x:p.x-17,y:p.y}],true);}
-  // Trees and ruined stones are layered objects, not a flat background.
-  for(let i=0;i<66;i++){
-   const gx=Phaser.Math.Between(1,MAP-2),gy=Phaser.Math.Between(1,MAP-2);
-   if(Math.abs(gx-13)+Math.abs(gy-13)<4)continue;
-   const p=project(gx*TW+Phaser.Math.Between(-12,12),gy*TW+Phaser.Math.Between(-12,12));
-   const tree=this.add.container(p.x,p.y);
-   const shadow=this.add.ellipse(0,4,42,16,0x050907,.48);
-   const trunk=this.add.rectangle(0,-18,9,38,0x49382a).setStrokeStyle(1,0x211c17);
-   const crown1=this.add.triangle(-3,-48,0,-52,-27,4,25,4,0x263b2d).setStrokeStyle(1,0x3c5139);
-   const crown2=this.add.triangle(2,-65,0,-42,-23,10,24,10,0x304532).setStrokeStyle(1,0x46563a);
-   const crown3=this.add.triangle(0,-82,0,-35,-16,12,17,12,0x1d3026);
-   tree.add([shadow,trunk,crown1,crown2,crown3]);tree.setDepth(p.y-10);
+  for(const [x,y] of [[220,500],[1140,540],[920,220]]){
+   const glow=this.add.circle(x,y,48,0xe68b48,.08).setDepth(2);
+   this.tweens.add({targets:glow,alpha:{from:.04,to:.13},scale:{from:.8,to:1.25},yoyo:true,repeat:-1,duration:900+Math.random()*500});
   }
-  for(let i=0;i<22;i++){
-   const gx=Phaser.Math.Between(1,MAP-2),gy=Phaser.Math.Between(1,MAP-2),p=project(gx*TW,gy*TW);
-   const rock=this.add.container(p.x,p.y);rock.add([this.add.ellipse(0,4,30,12,0x070b09,.45),this.add.ellipse(0,-4,23,18,0x53594e,1).setStrokeStyle(2,0x252e28),this.add.ellipse(-5,-9,8,4,0x858573,.45)]);rock.setDepth(p.y-1);
-  }
-  // Fog pools soften the edge of the playable clearing.
-  for(let i=0;i<18;i++){const x=Phaser.Math.Between(100,OX*2-100),y=Phaser.Math.Between(100,OY+MAP*TW*.5);this.add.ellipse(x,y,Phaser.Math.Between(65,150),Phaser.Math.Between(20,50),0x9ca08a,.035).setDepth(1);}
  }
  drawDungeon(){
   const g=this.add.graphics();
@@ -127,14 +109,11 @@ class AshenDepths extends Phaser.Scene{
   if(this.inDungeon)this.makeMob("THE HOLLOW KING",3,920*this.dungeonFloor,34,29*this.dungeonFloor,13*TW,4*TW);
  }
  makeMob(name:string,kind:number,hp:number,speed:number,damage:number,x:number,y:number){
-  const p=project(x,y),c=this.add.container(p.x,p.y),g=this.add.graphics();
-  c.add(this.add.ellipse(0,8,35,13,0x000000,.45));
-  if(kind===0){g.fillStyle(0x697b63);g.fillEllipse(0,-18,25,29);g.fillStyle(0x89916d);g.fillEllipse(0,-31,19,17);g.fillStyle(0xcbbf8b);g.fillTriangle(-7,-39,-12,-53,-2,-42);g.fillTriangle(7,-39,12,-53,2,-42);g.fillStyle(0xd95c48);g.fillCircle(-5,-31,2);g.fillCircle(5,-31,2);}
-  if(kind===1){g.fillStyle(0x3f6660);g.fillEllipse(0,-19,23,38);g.fillStyle(0x638278);g.fillCircle(0,-39,10);g.fillStyle(0xe4c76d);g.fillCircle(-4,-40,2);g.fillCircle(4,-40,2);g.fillStyle(0x263a35);g.fillTriangle(-10,-8,-24,5,-4,-1);g.fillTriangle(10,-8,24,5,4,-1);}
-  if(kind===2){g.fillStyle(0x76513e);g.fillRoundedRect(-18,-45,36,43,8);g.fillStyle(0x9a6b4c);g.fillCircle(0,-48,13);g.fillStyle(0xe18b4e);g.fillCircle(-5,-49,2);g.fillCircle(5,-49,2);g.fillStyle(0x47372d);g.fillRect(-24,-34,8,22);g.fillRect(16,-34,8,22);}
-  if(kind===3){g.fillStyle(0x393e3d);g.fillPoints([{x:-17,y:-3},{x:-13,y:-48},{x:0,y:-61},{x:13,y:-48},{x:18,y:-3}],true);g.fillStyle(0x8b9b8a);g.fillCircle(0,-49,11);g.fillStyle(0x9b443a);g.fillCircle(-4,-50,2);g.fillCircle(4,-50,2);g.lineStyle(4,0x9a7a4d);g.lineBetween(19,-4,27,-60);g.lineStyle(3,0xbbb18b);g.lineBetween(19,-58,34,-58);}
-  c.add(g);if(name==="THE HOLLOW KING"){c.setScale(1.75);const aura=this.add.circle(0,-24,39,0x9b443a,.12).setStrokeStyle(3,0xb85d4d,.7);c.addAt(aura,1);}const label=this.add.text(p.x,p.y-(name==="THE HOLLOW KING"?112:70),name,{fontFamily:"Georgia",fontSize:"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
-  const bar=this.add.graphics();this.mobs.push({body:c,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);c.setDepth(p.y+10);
+  const p=project(x,y),sprite=this.add.sprite(p.x,p.y,"enemy-sheet",kind*4).setOrigin(.5,.88).setScale(name==="THE HOLLOW KING"?1.5:kind===2?1.12:1);
+  sprite.play("enemy-idle-"+kind);
+  if(name==="THE HOLLOW KING")sprite.setTint(0xd4a08b);
+  const label=this.add.text(p.x,p.y-(name==="THE HOLLOW KING"?112:70),name,{fontFamily:"Georgia",fontSize:"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
+  const bar=this.add.graphics();this.mobs.push({body:sprite,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);sprite.setDepth(p.y+10);
  }
  drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);const width=m.name==="THE HOLLOW KING"?72:38,barY=m.name==="THE HOLLOW KING"?p.y-104:p.y-65;m.bar.fillRect(p.x-width/2,barY,width,5);m.bar.fillStyle(m.name==="THE HOLLOW KING"?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);m.label.setPosition(p.x,p.y-(m.name==="THE HOLLOW KING"?124:82));m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
  drinkPotion(kind:"health"|"mana"){if(kind==="health"){this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.45));this.emit({type:"log",text:"Életerő ital felhasználva."});}else{this.cp=Math.min(100,this.cp+45);this.emit({type:"log",text:"Töltet ital felhasználva."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}
