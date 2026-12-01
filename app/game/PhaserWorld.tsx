@@ -26,7 +26,7 @@ class AshenDepths extends Phaser.Scene{
  init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.hp=Math.min(this.hp,this.maxHp);}
  preload(){
   this.load.spritesheet("hero-rogue","/characters/dreadwild-rogue.svg",{frameWidth:128,frameHeight:128});
-  this.load.image("ashen-world","/world/ashen-marches-painted.webp");
+  this.load.image("ashen-world","/world/ashen-marches.svg");
   this.load.spritesheet("enemy-sheet","/characters/dreadwild-enemies.svg",{frameWidth:128,frameHeight:128});
  }
  create(){
@@ -60,17 +60,8 @@ class AshenDepths extends Phaser.Scene{
  }
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
+  // Restore the original full-resolution SVG environment while the replacement painted map is prepared.
   this.add.image(832,480,"ashen-world").setDisplaySize(1664,960).setDepth(0);
-  // Ambient ground mist and torch pools blend the painted scene into the playable world.
-  for(let i=0;i<13;i++){
-   const x=Phaser.Math.Between(90,1570),y=Phaser.Math.Between(120,850);
-   this.add.ellipse(x,y,Phaser.Math.Between(90,180),Phaser.Math.Between(22,48),0x9ca08a,.045).setDepth(1);
-  }
-  for(const [x,y] of [[220,500],[1140,540],[920,220]]){
-   const glow=this.add.circle(x,y,48,0xe68b48,.08).setDepth(2);
-   this.tweens.add({targets:glow,alpha:{from:.04,to:.13},scale:{from:.8,to:1.25},yoyo:true,repeat:-1,duration:900+Math.random()*500});
-  }
-  // The hand-painted raster map is now the primary environment; avoid mismatched geometric prop overlays.
  }
  drawWorldProps(){
   // Layered props add depth and readable silhouettes over the painted ground.
