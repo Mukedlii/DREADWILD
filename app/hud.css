@@ -1,6 +1,6 @@
 /* Diablo 2 style in-world HUD: life/charge orbs, skill bar, XP strip */
 .world-controls{display:none!important}
-.world-toast{top:12px!important;bottom:auto!important;right:auto!important;left:50%!important;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.world-toast{top:12px!important;bottom:auto!important;right:auto!important;left:50%!important;transform:translateX(-50%);text-align:center;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
 
 .d2-hud{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding:34px 6px 4px;pointer-events:none;background:linear-gradient(to top,#050403f0 0%,#050403aa 55%,transparent 100%);--orb:clamp(66px,15vw,118px)}
 .d2-hud button{pointer-events:auto;font-family:Georgia,serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -10,7 +10,7 @@
 .d2-orb.hp::before{background:radial-gradient(circle at 36% 30%,#ff7b6b 0%,#c41c1c 38%,#6a0707 72%,#2a0303 100%)}
 .d2-orb.cp::before{background:radial-gradient(circle at 36% 30%,#7fb5ff 0%,#2457c8 38%,#0f2a73 72%,#050f33 100%)}
 .d2-orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse 45% 30% at 32% 18%,#ffffff55,transparent 70%),radial-gradient(circle at 50% 50%,transparent 58%,#00000088 100%);box-shadow:inset 0 0 0 1px #ffffff12}
-.d2-orb-text{position:absolute;left:0;right:0;bottom:16%;z-index:2;text-align:center;font:700 clamp(12px,2.6vw,17px) Georgia,serif;color:#f4e6c6;text-shadow:0 1px 3px #000,0 0 6px #000}
+.d2-orb-text{position:absolute;left:0;right:0;bottom:16%;z-index:2;text-align:center;font:700 clamp(11px,2.6vw,17px) Georgia,serif;color:#f4e6c6;text-shadow:0 1px 3px #000,0 0 6px #000}
 .d2-orb-text small{font-size:.62em;opacity:.8;margin-left:1px}
 
 .d2-center{flex:1;min-width:0;max-width:600px;display:flex;flex-direction:column;gap:4px;align-items:stretch}
@@ -40,10 +40,21 @@
 .d2-xp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#e7c36a,#8a6a24);transition:width .3s}
 .d2-xp span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 7px Georgia,serif;letter-spacing:1px;color:#f3e6c0;text-shadow:0 1px 2px #000}
 
-/* phones: skill bar wraps to two rows so the buttons stay tappable */
+/* phones: compact HUD so the game world stays visible */
 @media (max-width:560px){
- .d2-hud{--orb:64px;gap:2px;padding-top:24px}
- .d2-bar{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;gap:3px}
- .d2-slot{width:100%;max-width:42px}
- .d2-name small{display:none}
+ .world-frame{height:min(120vw,620px)!important;min-height:470px!important}
+ .world-overlay{display:none!important}
+ .world-actions{top:8px!important;transform:none!important}
+ .d2-hud{--orb:54px;gap:2px;padding:14px 3px 3px}
+ .d2-name{display:none}
+ .d2-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:2px;border-width:1px}
+ .d2-slot{aspect-ratio:auto;height:30px;max-width:none;border-width:1px}
+ .d2-slot i{font-size:15px}
+ .d2-slot kbd,.d2-slot small{display:none}
+ .d2-slot b{font-size:8px}
+ .d2-xp{height:6px}
+ .d2-xp span{display:none}
+ .d2-orb{border-width:2px}
+ .d2-orb-text{font-size:10px;bottom:20%}
+ .d2-orb-text small{display:none}
 }
