@@ -163,3 +163,62 @@
     aspect-ratio: 8 / 5;
   }
 }
+
+
+/* Mobile-first independent Diablo-style inventory and skill windows */
+.world-frame {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none;
+  aspect-ratio: 8 / 5;
+}
+.phaser-host {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: block;
+}
+.phaser-host canvas {
+  display: block !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+.dread-sidebar { display: none !important; }
+.dread-sidebar.panel-open {
+  display: flex !important;
+  position: fixed;
+  z-index: 31;
+  inset: 5vh max(12px, calc((100vw - 760px) / 2));
+  width: auto;
+  max-height: 90vh;
+  overflow: auto;
+  border: 2px solid #8a7049;
+  box-shadow: 0 25px 100px #000e, inset 0 0 35px #0008;
+  background: linear-gradient(145deg, #171d19, #080c0a);
+}
+.panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  border: 0;
+  background: #000c;
+  cursor: pointer;
+}
+.side-tabs { position: sticky; top: 0; z-index: 2; align-items: center; }
+.side-tabs button.panel-close {
+  flex: 0 0 42px;
+  min-width: 42px;
+  color: #e2c88f;
+  border-color: #79613f;
+  font-size: 17px;
+}
+.d2-action-row button { white-space: nowrap; }
+@media (max-width: 600px) {
+  .world-frame { height: auto !important; min-height: 0 !important; aspect-ratio: 8 / 5; }
+  .diablo-hud { bottom: 20px; }
+  .d2-action-row { flex-wrap: wrap; }
+  .d2-action-row button { flex: 1 1 30%; min-height: 34px; font-size: 7px; }
+  .dread-sidebar.panel-open { inset: 3vh 8px; max-height: 94vh; }
+  .paperdoll { grid-template-columns: minmax(0,1fr) 94px minmax(0,1fr); }
+  .diablo-bag { grid-template-columns: repeat(5,minmax(0,1fr)); }
+}
