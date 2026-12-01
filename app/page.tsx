@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
+import "./game/immersive.css";
 import dynamic from "next/dynamic";
 import {ATTRIBUTE_LABELS,GEAR_SLOT_LABELS,NEW_SAVE,CharacterSave,GearItem,GearSlot,HeroAttribute,SkillId,equipItem,grantKill,rollItem,totals,xpToNext,RARITY_COLORS} from "@/lib/rpg";
 import type {GameEvent} from "./game/PhaserWorld";
