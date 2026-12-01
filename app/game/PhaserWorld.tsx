@@ -16,7 +16,7 @@ const project=(x:number,y:number)=>({x:OX+(x-y)*.5,y:OY+(x+y)*.25});
 const unproject=(x:number,y:number)=>{const a=(x-OX)*2,b=(y-OY)*4;return{x:(a+b)*.5,y:(b-a)*.5};};
 
 class AshenDepths extends Phaser.Scene{
- hero!:Phaser.GameObjects.Container;
+ hero!:Phaser.GameObjects.Sprite;
  heroShadow!:Phaser.GameObjects.Ellipse;
  heroX=MAP*TW/2;heroY=MAP*TH;hp=180;cp=35;form:"sage"|"wolf"="sage";
  mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;inDungeon=false;dungeonFloor=1;portalX=MAP*TW/2;portalY=MAP*TH+108;
@@ -24,7 +24,14 @@ class AshenDepths extends Phaser.Scene{
  lastAttack=0;lastPulse=0;pendingSkill=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;attackFlash=0;
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
  init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.hp=Math.min(this.hp,this.maxHp);}
+ preload(){
+  this.load.spritesheet("hero-rogue","/characters/dreadwild-rogue.svg",{frameWidth:128,frameHeight:128});
+ }
  create(){
+  this.anims.create({key:"hero-idle",frames:this.anims.generateFrameNumbers("hero-rogue",{start:0,end:3}),frameRate:5,repeat:-1});
+  this.anims.create({key:"hero-walk",frames:this.anims.generateFrameNumbers("hero-rogue",{start:4,end:7}),frameRate:8,repeat:-1});
+  this.anims.create({key:"hero-run",frames:this.anims.generateFrameNumbers("hero-rogue",{start:8,end:11}),frameRate:12,repeat:-1});
+  this.anims.create({key:"hero-attack",frames:this.anims.generateFrameNumbers("hero-rogue",{start:12,end:15}),frameRate:15,repeat:0});
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
   this.drawPortal();
@@ -44,7 +51,7 @@ class AshenDepths extends Phaser.Scene{
    else{this.target=null;this.moveTo=unproject(wp.x,wp.y);this.moveTo.x=Phaser.Math.Clamp(this.moveTo.x,40,(MAP-1)*TW);this.moveTo.y=Phaser.Math.Clamp(this.moveTo.y,40,(MAP-1)*TW);}
   });
   const handler=()=>this.attack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");const potionHandler=(event:Event)=>this.drinkPotion((event as CustomEvent<{kind:"health"|"mana"}>).detail?.kind||"health");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);window.addEventListener("dread-potion",potionHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);window.removeEventListener("dread-potion",potionHandler);});
-  this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form&&this.cp>=25){this.cp-=25;this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
+  this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form){this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
   this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
   this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
  }
@@ -106,15 +113,10 @@ class AshenDepths extends Phaser.Scene{
  }
  isDungeonWalkable(x:number,y:number){if(!this.inDungeon)return true;const tx=Math.floor(x/TW),ty=Math.floor(y/TW);return (tx>=3&&tx<=9&&ty>=11&&ty<=17)||(tx>=8&&tx<=18&&ty>=8&&ty<=18)||(tx>=16&&tx<=23&&ty>=3&&ty<=10)||(tx>=10&&tx<=16&&ty>=2&&ty<=9)||(tx>=18&&tx<=23&&ty>=8&&ty<=13);}
  makeHero(){
-  const c=this.add.container(0,0);
-  const shadow=this.add.ellipse(0,8,34,14,0x000000,.48);
-  const legs=this.add.graphics();legs.fillStyle(0x252323);legs.fillRoundedRect(-10,-2,8,19,3);legs.fillRoundedRect(2,-2,8,19,3);legs.fillStyle(0x6a4934);legs.fillRoundedRect(-12,12,11,6,2);legs.fillRoundedRect(1,12,11,6,2);
-  const cloak=this.add.graphics();cloak.fillStyle(this.form==="wolf"?0x713b3b:0x39463d);cloak.fillPoints([{x:-14,y:-22},{x:13,y:-22},{x:17,y:4},{x:0,y:14},{x:-18,y:3}],true);cloak.lineStyle(2,this.form==="wolf"?0xb46a5f:0x9d8a62,.8);cloak.strokePoints([{x:-14,y:-22},{x:13,y:-22},{x:17,y:4},{x:0,y:14},{x:-18,y:3}],true);
-  const head=this.add.circle(0,-31,10,0xb38b6b).setStrokeStyle(2,0x33271f);
-  const hood=this.add.graphics();hood.fillStyle(this.form==="wolf"?0x3b2425:0x242d29);hood.fillPoints([{x:-12,y:-34},{x:-7,y:-47},{x:5,y:-49},{x:13,y:-36},{x:8,y:-28},{x:-9,y:-28}],true);
-  const face=this.add.graphics();face.fillStyle(0xd0b27e);face.fillRect(-5,-31,3,2);face.fillRect(3,-31,3,2);
-  const weapon=this.add.graphics();if(this.form==="wolf"){weapon.lineStyle(5,0x8e5147);weapon.lineBetween(13,-18,27,-37);weapon.lineStyle(2,0xd1a27a);weapon.lineBetween(25,-39,31,-47);}else{weapon.lineStyle(4,0x6d5037);weapon.lineBetween(15,-13,23,-53);weapon.fillStyle(0x8ac2b0);weapon.fillCircle(23,-55,5);weapon.lineStyle(2,0xd6c28a);weapon.lineBetween(17,-48,29,-48);}
-  c.add([shadow,legs,cloak,head,hood,face,weapon]);return c;
+  const hero=this.add.sprite(0,0,"hero-rogue",0).setOrigin(.5,.91).setScale(.9);
+  hero.play("hero-idle");
+  if(this.form==="wolf")hero.setTint(0xd9a0a0);
+  return hero;
  }
  rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);}
  spawnMobs(){
@@ -144,7 +146,7 @@ class AshenDepths extends Phaser.Scene{
   else if(id==="bloodhowl"||id==="ironhide"){const cost=id==="bloodhowl"?18:14;if(this.cp<cost){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}this.cp-=cost;if(id==="bloodhowl"){this.damageMultiplier=1.65;this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.22));this.time.delayedCall(8000,()=>this.damageMultiplier=1);this.emit({type:"log",text:"Vérüvöltés! Megnövekedett sebzés és életerő."});}else{this.damageReduction=.55;this.time.delayedCall(8000,()=>this.damageReduction=0);this.emit({type:"log",text:"Vasbőr! Csökkentett beérkező sebzés."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
  attack(skill=0){
-  const now=this.time.now;if(now-this.lastAttack<360)return;this.lastAttack=now;
+  const now=this.time.now;if(now-this.lastAttack<360)return;this.lastAttack=now;this.hero.play("hero-attack",true);
   const alive=this.mobs.filter(m=>!m.dead);const m=this.target&&!this.target.dead?this.target:alive.sort((a,b)=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)-Phaser.Math.Distance.Between(this.heroX,this.heroY,b.x,b.y))[0];
   if(!m){this.emit({type:"log",text:"Nincs célpont a közelben."});return;}
   const dist=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
@@ -179,6 +181,7 @@ class AshenDepths extends Phaser.Scene{
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
   for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);if(d<9*TW&&d>TW*.85){const vx=this.heroX-m.x,vy=this.heroY-m.y;m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;}else if(d<=TW*.85&&time-m.last>1050){m.last=time;this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));this.emit({type:"player",hp:this.hp,cp:this.cp});if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}}const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);this.drawMobBar(m);}
+  const moving=!!(dx||this.moveTo);if(this.hero.anims.currentAnim?.key!=="hero-attack")this.hero.play(moving?"hero-run":"hero-idle",true);if(dx<0||(this.moveTo&&this.moveTo.x<this.heroX))this.hero.setFlipX(true);else if(dx>0||(this.moveTo&&this.moveTo.x>this.heroX))this.hero.setFlipX(false);
   const hp=project(this.heroX,this.heroY);this.hero.setPosition(hp.x,hp.y+Math.sin(time/170)*1.5);this.hero.setDepth(hp.y+25);this.heroShadow.setPosition(hp.x,hp.y+10);this.heroShadow.setDepth(hp.y+1);
   this.drops=this.drops.filter(d=>{if(Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y)<TW*.65){d.body.destroy();this.emit({type:"loot"});return false;}return true;});
   if(time-this.lastPulse>180){this.lastPulse=time;this.cp=Math.min(100,this.cp+.18);this.emit({type:"player",hp:this.hp,cp:this.cp});}
