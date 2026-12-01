@@ -1,0 +1,49 @@
+/* Diablo 2 style in-world HUD: life/charge orbs, skill bar, XP strip */
+.world-controls{display:none!important}
+.world-toast{top:12px!important;bottom:auto!important;right:auto!important;left:50%!important;transform:translateX(-50%);text-align:center;white-space:nowrap}
+
+.d2-hud{position:absolute;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:flex-end;justify-content:center;gap:4px;padding:34px 6px 4px;pointer-events:none;background:linear-gradient(to top,#050403f0 0%,#050403aa 55%,transparent 100%);--orb:clamp(66px,15vw,118px)}
+.d2-hud button{pointer-events:auto;font-family:Georgia,serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+
+.d2-orb{position:relative;flex:none;width:var(--orb);height:var(--orb);border-radius:50%;background:radial-gradient(circle at 50% 35%,#1b1010,#040202);border:3px solid #4a3b26;box-shadow:0 0 0 2px #090705,0 0 14px #000,inset 0 0 18px #000;overflow:hidden;pointer-events:none}
+.d2-orb::before{content:"";position:absolute;inset:0;clip-path:inset(calc(100% - var(--fill,50%)) 0 0 0);transition:clip-path .25s ease-out}
+.d2-orb.hp::before{background:radial-gradient(circle at 36% 30%,#ff7b6b 0%,#c41c1c 38%,#6a0707 72%,#2a0303 100%)}
+.d2-orb.cp::before{background:radial-gradient(circle at 36% 30%,#7fb5ff 0%,#2457c8 38%,#0f2a73 72%,#050f33 100%)}
+.d2-orb::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(ellipse 45% 30% at 32% 18%,#ffffff55,transparent 70%),radial-gradient(circle at 50% 50%,transparent 58%,#00000088 100%);box-shadow:inset 0 0 0 1px #ffffff12}
+.d2-orb-text{position:absolute;left:0;right:0;bottom:16%;z-index:2;text-align:center;font:700 clamp(12px,2.6vw,17px) Georgia,serif;color:#f4e6c6;text-shadow:0 1px 3px #000,0 0 6px #000}
+.d2-orb-text small{font-size:.62em;opacity:.8;margin-left:1px}
+
+.d2-center{flex:1;min-width:0;max-width:600px;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.d2-name{display:flex;justify-content:center;align-items:baseline;gap:8px;color:#d6b97c;text-shadow:0 1px 3px #000;letter-spacing:2px}
+.d2-name b{font-size:clamp(9px,2.1vw,12px)}
+.d2-name small{font-size:clamp(8px,1.8vw,10px);color:#9d8a62}
+
+.d2-bar{display:flex;justify-content:center;gap:3px;padding:4px;background:linear-gradient(#1a140d,#090705);border:2px solid #4f3f28;box-shadow:inset 0 0 0 1px #000,0 2px 8px #000}
+.d2-slot{position:relative;flex:1 1 0;min-width:0;max-width:50px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;padding:0;color:#e2c286;background:radial-gradient(circle at 50% 35%,#2e241a,#0b0806);border:2px solid #5d4b2f;box-shadow:inset 0 0 8px #000}
+.d2-slot:active{transform:translateY(1px);filter:brightness(1.4)}
+.d2-slot i{font-style:normal;font-size:clamp(14px,3.6vw,24px);line-height:1}
+.d2-slot kbd{position:absolute;top:1px;left:3px;font:700 8px Georgia,serif;color:#9a8760}
+.d2-slot b{position:absolute;right:3px;bottom:1px;font:700 9px Georgia,serif;color:#f1dfae;text-shadow:0 1px 2px #000}
+.d2-slot small{position:absolute;bottom:1px;left:0;right:0;text-align:center;font:700 6px Georgia,serif;letter-spacing:.5px;color:#cbb07a}
+.d2-strike i{margin-bottom:6px}
+.d2-slot:disabled{opacity:.4;cursor:default}
+.sk-emberbolt i{color:#ff9a3d;text-shadow:0 0 8px #ff6a00}
+.sk-frostnova i{color:#9fdcff;text-shadow:0 0 8px #3aa0ff}
+.sk-bloodhowl i{color:#e0434d;text-shadow:0 0 8px #a00}
+.sk-soulrend i{color:#c493ff;text-shadow:0 0 8px #8a3cff}
+.sk-cleave i{color:#e9e2d0;text-shadow:0 0 6px #fff6}
+.sk-ironhide i{color:#9db4c8;text-shadow:0 0 6px #5c86ad}
+.d2-pot.hp{border-color:#7a2a2a}.d2-pot.hp i{color:#ff5a5a;text-shadow:0 0 8px #c00}
+.d2-pot.cp{border-color:#2a3f7a}.d2-pot.cp i{color:#6fa2ff;text-shadow:0 0 8px #14c}
+
+.d2-xp{position:relative;height:9px;background:#080605;border:1px solid #4a3b26;overflow:hidden}
+.d2-xp i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#e7c36a,#8a6a24);transition:width .3s}
+.d2-xp span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 7px Georgia,serif;letter-spacing:1px;color:#f3e6c0;text-shadow:0 1px 2px #000}
+
+/* phones: skill bar wraps to two rows so the buttons stay tappable */
+@media (max-width:560px){
+ .d2-hud{--orb:64px;gap:2px;padding-top:24px}
+ .d2-bar{display:grid;grid-template-columns:repeat(5,1fr);justify-items:center;gap:3px}
+ .d2-slot{width:100%;max-width:42px}
+ .d2-name small{display:none}
+}
