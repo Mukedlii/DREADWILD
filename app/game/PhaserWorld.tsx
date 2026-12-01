@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import Phaser from "phaser";
-import { ENEMY_ATLAS, HERO_ATLAS, WORLD_ASSETS } from "@/lib/game-assets";
+import { ENEMY_ATLAS, HERO_ATLAS, HERO_SHEETS, HERO_SHEET_ANIMATIONS, WORLD_ASSETS } from "@/lib/game-assets";
 
 export type GameEvent =
  | {type:"player";hp:number;cp:number}
@@ -19,33 +19,42 @@ const unproject=(x:number,y:number)=>{const a=(x-OX)*2,b=(y-OY)*4;return{x:(a+b)
 class AshenDepths extends Phaser.Scene{
  hero!:Phaser.GameObjects.Sprite;
  heroShadow!:Phaser.GameObjects.Ellipse;
+ heroLight!:Phaser.GameObjects.Image;
  heroX=MAP*TW/2;heroY=MAP*TH;hp=180;cp=35;form:"sage"|"wolf"="sage";
  mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;inDungeon=false;dungeonFloor=1;portalX=MAP*TW/2;portalY=MAP*TH+108;
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
  lastAttack=0;lastPulse=0;pendingSkill=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;attackFlash=0;
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
- init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.hp=Math.min(this.hp,this.maxHp);}
+ init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.hp=Math.min(this.hp,this.maxHp);}
  preload(){
   this.load.spritesheet(HERO_ATLAS.key,HERO_ATLAS.url,{frameWidth:HERO_ATLAS.frameWidth,frameHeight:HERO_ATLAS.frameHeight});
+  for(const sheet of Object.values(HERO_SHEETS))this.load.spritesheet(sheet.key,sheet.url,{frameWidth:sheet.frameWidth,frameHeight:sheet.frameHeight});
   this.load.image(WORLD_ASSETS.painted.key,WORLD_ASSETS.painted.url);
   this.load.image(WORLD_ASSETS.scene.key,WORLD_ASSETS.scene.url);
   this.load.spritesheet(ENEMY_ATLAS.key,ENEMY_ATLAS.url,{frameWidth:ENEMY_ATLAS.frameWidth,frameHeight:ENEMY_ATLAS.frameHeight});
  }
+ /** Animation key for the current hero form. Falls back to the legacy SVG sheet if the PNG sheet is missing. */
+ a(name:string){return (this.textures.exists(HERO_SHEETS[this.form].key)?this.form:"hero")+"-"+name;}
  create(){
   for(const animation of HERO_ATLAS.animations){
-   this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(HERO_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
+   if(!this.anims.exists(animation.key))this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(HERO_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
+  }
+  for(const f of ["sage","wolf"] as const){
+   const sheet=HERO_SHEETS[f];if(!this.textures.exists(sheet.key))continue;
+   for(const an of HERO_SHEET_ANIMATIONS){const key=f+"-"+an.name;if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers(sheet.key,{start:an.start,end:an.end}),frameRate:an.frameRate,repeat:an.repeat});}
   }
   for(const animation of ENEMY_ATLAS.animations){
-   this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(ENEMY_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
+   if(!this.anims.exists(animation.key))this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(ENEMY_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
   }
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
   if(!this.inDungeon)this.drawWorldProps();
   this.drawPortal();
   this.hero=this.makeHero();this.add.existing(this.hero);
-  this.heroShadow=this.add.ellipse(0,0,28,12,0x000000,.42);this.heroShadow.setDepth(2);
+  this.heroShadow=this.add.ellipse(0,0,34,13,0x000000,.5);this.heroShadow.setDepth(2);
   this.hero.setDepth(20);
   this.spawnMobs();
+  this.addAtmosphere();
   this.cameras.main.setBounds(0,0,OX*2,OY+MAP*TW*.5+120);
   this.cameras.main.startFollow(this.hero,true,.09,.09);this.cameras.main.setZoom(1.12);
   this.cursors=this.input.keyboard!.createCursorKeys();
@@ -61,6 +70,19 @@ class AshenDepths extends Phaser.Scene{
   this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form){this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
   this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
   this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
+ }
+ /** Dark, foggy Diablo-style mood: vignette, drifting fog and a warm light that follows the hero. */
+ addAtmosphere(){
+  if(!this.textures.exists("d2-vignette")){const t=this.textures.createCanvas("d2-vignette",512,320);if(t){const c=t.getContext();const g=c.createRadialGradient(256,160,60,256,160,290);g.addColorStop(0,"rgba(0,0,0,0)");g.addColorStop(.55,"rgba(4,3,3,.35)");g.addColorStop(1,"rgba(2,1,1,.92)");c.fillStyle=g;c.fillRect(0,0,512,320);t.refresh();}}
+  if(!this.textures.exists("d2-fog")){const t=this.textures.createCanvas("d2-fog",256,256);if(t){const c=t.getContext();const g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,"rgba(255,255,255,.55)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,256,256);t.refresh();}}
+  if(!this.textures.exists("d2-light")){const t=this.textures.createCanvas("d2-light",256,256);if(t){const c=t.getContext();const g=c.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,"rgba(255,176,96,.6)");g.addColorStop(.5,"rgba(200,110,50,.2)");g.addColorStop(1,"rgba(120,50,20,0)");c.fillStyle=g;c.fillRect(0,0,256,256);t.refresh();}}
+  for(let i=0;i<8;i++){
+   const fog=this.add.image(Phaser.Math.Between(120,1550),Phaser.Math.Between(160,820),"d2-fog").setScale(Phaser.Math.FloatBetween(2.6,4.6)).setAlpha(.11).setTint(0x9aa59c).setDepth(90000);
+   this.tweens.add({targets:fog,x:fog.x+Phaser.Math.Between(-160,160),alpha:{from:.06,to:.15},yoyo:true,repeat:-1,duration:Phaser.Math.Between(12000,22000),ease:"Sine.easeInOut"});
+  }
+  this.heroLight=this.add.image(0,0,"d2-light").setBlendMode(Phaser.BlendModes.ADD).setAlpha(.32).setScale(2.3).setDepth(99990);
+  this.tweens.add({targets:this.heroLight,alpha:{from:.24,to:.38},yoyo:true,repeat:-1,duration:520,ease:"Sine.easeInOut"});
+  this.add.image(480,300,"d2-vignette").setScrollFactor(0).setDisplaySize(1240,780).setDepth(99999);
  }
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
@@ -133,12 +155,13 @@ class AshenDepths extends Phaser.Scene{
  }
  isDungeonWalkable(x:number,y:number){if(!this.inDungeon)return true;const tx=Math.floor(x/TW),ty=Math.floor(y/TW);return (tx>=3&&tx<=9&&ty>=11&&ty<=17)||(tx>=8&&tx<=18&&ty>=8&&ty<=18)||(tx>=16&&tx<=23&&ty>=3&&ty<=10)||(tx>=10&&tx<=16&&ty>=2&&ty<=9)||(tx>=18&&tx<=23&&ty>=8&&ty<=13);}
  makeHero(){
-  const hero=this.add.sprite(0,0,"hero-rogue",0).setOrigin(.5,.94).setScale(1.02);
-  hero.play("hero-idle");
-  if(this.form==="wolf")hero.setTint(0xd9a0a0);
+  const sheet=HERO_SHEETS[this.form],has=this.textures.exists(sheet.key);
+  const hero=has?this.add.sprite(0,0,sheet.key,0).setOrigin(.5,sheet.originY).setScale(sheet.scale):this.add.sprite(0,0,"hero-rogue",0).setOrigin(.5,.94).setScale(1.02);
+  hero.play(this.a("idle"));
+  if(!has&&this.form==="wolf")hero.setTint(0xd9a0a0);
   return hero;
  }
- rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);}
+ rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);this.cameras.main.startFollow(this.hero,true,.09,.09);}
  spawnMobs(){
   const defs=[{name:"Rotfang",kind:0,hp:72,speed:64,damage:7},{name:"Mire Stalker",kind:1,hp:92,speed:53,damage:9},{name:"Ash Brute",kind:2,hp:170,speed:35,damage:15},{name:"Grave Warden",kind:3,hp:245,speed:42,damage:18}];
   const rooms=[[5,14],[8,12],[11,14],[15,12],[18,8],[20,6],[13,5],[20,11],[16,16],[9,16],[5,12],[11,9],[17,9],[19,12],[14,17],[8,9],[12,7]];
@@ -163,7 +186,7 @@ class AshenDepths extends Phaser.Scene{
   else if(id==="bloodhowl"||id==="ironhide"){const cost=id==="bloodhowl"?18:14;if(this.cp<cost){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}this.cp-=cost;if(id==="bloodhowl"){this.damageMultiplier=1.65;this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.22));this.time.delayedCall(8000,()=>this.damageMultiplier=1);this.emit({type:"log",text:"Vérüvöltés! Megnövekedett sebzés és életerő."});}else{this.damageReduction=.55;this.time.delayedCall(8000,()=>this.damageReduction=0);this.emit({type:"log",text:"Vasbőr! Csökkentett beérkező sebzés."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
  attack(skill=0){
-  const now=this.time.now;if(now-this.lastAttack<360)return;this.lastAttack=now;this.hero.play("hero-attack",true);
+  const now=this.time.now;if(now-this.lastAttack<360)return;this.lastAttack=now;this.hero.play(this.a("attack"),true);
   const alive=this.mobs.filter(m=>!m.dead);const m=this.target&&!this.target.dead?this.target:alive.sort((a,b)=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)-Phaser.Math.Distance.Between(this.heroX,this.heroY,b.x,b.y))[0];
   if(!m){this.emit({type:"log",text:"Nincs célpont a közelben."});return;}
   const dist=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
@@ -198,8 +221,12 @@ class AshenDepths extends Phaser.Scene{
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
   for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);if(d<9*TW&&d>TW*.85){const vx=this.heroX-m.x,vy=this.heroY-m.y;m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;}else if(d<=TW*.85&&time-m.last>1050){m.last=time;this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));this.emit({type:"player",hp:this.hp,cp:this.cp});if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}}const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);m.ring.setStrokeStyle(2,0xc59b62,this.target===m?0.85:0);this.drawMobBar(m);}
-  const moving=!!(dx||this.moveTo);if(this.hero.anims.currentAnim?.key!=="hero-attack")this.hero.play(dx?"hero-run":moving?"hero-walk":"hero-idle",true);if(dx<0||(this.moveTo&&this.moveTo.x<this.heroX))this.hero.setFlipX(true);else if(dx>0||(this.moveTo&&this.moveTo.x>this.heroX))this.hero.setFlipX(false);
+  const moving=!!(dx||dy||this.moveTo);
+  const attacking=this.hero.anims.isPlaying&&this.hero.anims.currentAnim?.key===this.a("attack");
+  if(!attacking)this.hero.play(this.a((dx||dy)?"run":moving?"walk":"idle"),true);
+  if(dx<0||(this.moveTo&&this.moveTo.x<this.heroX))this.hero.setFlipX(true);else if(dx>0||(this.moveTo&&this.moveTo.x>this.heroX))this.hero.setFlipX(false);
   const hp=project(this.heroX,this.heroY);this.hero.setPosition(hp.x,hp.y+Math.sin(time/170)*1.5);this.hero.setDepth(hp.y+25);this.heroShadow.setPosition(hp.x,hp.y+10);this.heroShadow.setDepth(hp.y+1);
+  if(this.heroLight)this.heroLight.setPosition(hp.x,hp.y-26);
   this.drops=this.drops.filter(d=>{if(Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y)<TW*.65){d.body.destroy();this.emit({type:"loot"});return false;}return true;});
   if(time-this.lastPulse>180){this.lastPulse=time;this.cp=Math.min(100,this.cp+.18);this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
