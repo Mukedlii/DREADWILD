@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import Phaser from "phaser";
+import { ENEMY_ATLAS, HERO_ATLAS, WORLD_ASSETS } from "@/lib/game-assets";
 
 export type GameEvent =
  | {type:"player";hp:number;cp:number}
@@ -25,17 +26,18 @@ class AshenDepths extends Phaser.Scene{
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
  init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.hp=Math.min(this.hp,this.maxHp);}
  preload(){
-  this.load.spritesheet("hero-rogue","/characters/dreadwild-rogue.svg",{frameWidth:128,frameHeight:128});
-  this.load.image("ashen-world","/world/ashen-marches-painted.webp");
-  this.load.image("ashen-scene","/world/ashen-marches-scene.svg");
-  this.load.spritesheet("enemy-sheet","/characters/dreadwild-enemies.svg",{frameWidth:128,frameHeight:128});
+  this.load.spritesheet(HERO_ATLAS.key,HERO_ATLAS.url,{frameWidth:HERO_ATLAS.frameWidth,frameHeight:HERO_ATLAS.frameHeight});
+  this.load.image(WORLD_ASSETS.painted.key,WORLD_ASSETS.painted.url);
+  this.load.image(WORLD_ASSETS.scene.key,WORLD_ASSETS.scene.url);
+  this.load.spritesheet(ENEMY_ATLAS.key,ENEMY_ATLAS.url,{frameWidth:ENEMY_ATLAS.frameWidth,frameHeight:ENEMY_ATLAS.frameHeight});
  }
  create(){
-  this.anims.create({key:"hero-idle",frames:this.anims.generateFrameNumbers("hero-rogue",{start:0,end:3}),frameRate:5,repeat:-1});
-  this.anims.create({key:"hero-walk",frames:this.anims.generateFrameNumbers("hero-rogue",{start:4,end:7}),frameRate:8,repeat:-1});
-  this.anims.create({key:"hero-run",frames:this.anims.generateFrameNumbers("hero-rogue",{start:8,end:11}),frameRate:12,repeat:-1});
-  this.anims.create({key:"hero-attack",frames:this.anims.generateFrameNumbers("hero-rogue",{start:12,end:15}),frameRate:15,repeat:0});
-  for(let k=0;k<4;k++)this.anims.create({key:"enemy-idle-"+k,frames:this.anims.generateFrameNumbers("enemy-sheet",{start:k*4,end:k*4+3}),frameRate:4+k,repeat:-1});
+  for(const animation of HERO_ATLAS.animations){
+   this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(HERO_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
+  }
+  for(const animation of ENEMY_ATLAS.animations){
+   this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(ENEMY_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
+  }
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
   if(!this.inDungeon)this.drawWorldProps();
@@ -63,7 +65,7 @@ class AshenDepths extends Phaser.Scene{
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
   // Restore the original full-resolution SVG environment while the replacement painted map is prepared.
-  const worldTexture=this.textures.exists("ashen-scene")?"ashen-scene":"ashen-world";
+  const worldTexture=this.textures.exists(WORLD_ASSETS.scene.key)?WORLD_ASSETS.scene.key:WORLD_ASSETS.painted.key;
   this.add.image(832,480,worldTexture).setDisplaySize(1664,960).setDepth(0);
  }
  drawWorldProps(){
