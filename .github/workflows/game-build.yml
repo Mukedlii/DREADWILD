@@ -2,6 +2,7 @@ name: Game build
 on:
   push:
     branches:
+      - main
       - rebuild/diablo-redstone-core
   pull_request:
     branches:
