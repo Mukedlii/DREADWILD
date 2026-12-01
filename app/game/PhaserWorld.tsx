@@ -27,6 +27,7 @@ class AshenDepths extends Phaser.Scene{
  preload(){
   this.load.spritesheet("hero-rogue","/characters/dreadwild-rogue.svg",{frameWidth:128,frameHeight:128});
   this.load.image("ashen-world","/world/ashen-marches-painted.webp");
+  this.load.image("ashen-scene","/world/ashen-marches-scene.svg");
   this.load.spritesheet("enemy-sheet","/characters/dreadwild-enemies.svg",{frameWidth:128,frameHeight:128});
  }
  create(){
@@ -37,6 +38,7 @@ class AshenDepths extends Phaser.Scene{
   for(let k=0;k<4;k++)this.anims.create({key:"enemy-idle-"+k,frames:this.anims.generateFrameNumbers("enemy-sheet",{start:k*4,end:k*4+3}),frameRate:4+k,repeat:-1});
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
+  if(!this.inDungeon)this.drawWorldProps();
   this.drawPortal();
   this.hero=this.makeHero();this.add.existing(this.hero);
   this.heroShadow=this.add.ellipse(0,0,28,12,0x000000,.42);this.heroShadow.setDepth(2);
@@ -61,7 +63,8 @@ class AshenDepths extends Phaser.Scene{
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
   // Restore the original full-resolution SVG environment while the replacement painted map is prepared.
-  this.add.image(832,480,"ashen-world").setDisplaySize(1664,960).setDepth(0);
+  const worldTexture=this.textures.exists("ashen-scene")?"ashen-scene":"ashen-world";
+  this.add.image(832,480,worldTexture).setDisplaySize(1664,960).setDepth(0);
  }
  drawWorldProps(){
   // Layered props add depth and readable silhouettes over the painted ground.
