@@ -55,7 +55,8 @@ class AshenDepths extends Phaser.Scene{
   }
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
-  // The painted environment already contains its architecture, ruins and foliage.\n  // Do not overlay the old flat geometric props on top of the artwork.
+  // The painted environment already contains its architecture, ruins and foliage.
+  // Do not overlay the old flat geometric props on top of the artwork.
   this.drawPortal();
   this.hero=this.makeHero();this.add.existing(this.hero);
   this.heroShadow=this.add.ellipse(0,0,34,13,0x000000,.5);this.heroShadow.setDepth(2);
@@ -93,10 +94,9 @@ class AshenDepths extends Phaser.Scene{
  }
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
-  // Render the full-resolution vector world; avoid stretching the legacy low-res scene image.
-  // Prefer the full-resolution vector environment. The legacy scene.svg embeds a\n  // 480x277 JPEG and becomes visibly blurred when stretched across the game world.\n  const textureKey = this.textures.exists(WORLD_ASSETS.painted.key)
-   ? WORLD_ASSETS.painted.key
-   : WORLD_ASSETS.scene.key;
+  // Prefer the full-resolution painted environment. The legacy scene.svg embeds a
+  // 480x277 JPEG and becomes visibly blurred when stretched across the game world.
+  const textureKey=this.textures.exists(WORLD_ASSETS.painted.key)?WORLD_ASSETS.painted.key:WORLD_ASSETS.scene.key;
   this.add.image(832,480,textureKey).setDisplaySize(1664,960).setDepth(0);
  }
  drawWorldProps(){
