@@ -9,7 +9,7 @@ export type GameEvent =
  | {type:"loot"}
  | {type:"log";text:string};
 type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void;stats:{damage:number;maxHp:number;armor:number};skills:Record<string,number>};
-type Mob={body:Phaser.GameObjects.Container|Phaser.GameObjects.Sprite;shadow:Phaser.GameObjects.Ellipse;ring:Phaser.GameObjects.Ellipse;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hp:number;maxHp:number;name:string;speed:number;damage:number;last:number;dead:boolean;kind:number};
+type Mob={body:Phaser.GameObjects.Sprite;shadow:Phaser.GameObjects.Ellipse;ring:Phaser.GameObjects.Ellipse;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hp:number;maxHp:number;name:string;speed:number;damage:number;last:number;dead:boolean;kind:number};
 type Drop={body:Phaser.GameObjects.Container;x:number;y:number};
 
 const TW=64,TH=32,MAP=26,OX=832,OY=40;
@@ -45,6 +45,13 @@ class AshenDepths extends Phaser.Scene{
   }
   for(const animation of ENEMY_ATLAS.animations){
    if(!this.anims.exists(animation.key))this.anims.create({key:animation.key,frames:this.anims.generateFrameNumbers(ENEMY_ATLAS.key,{start:animation.start,end:animation.end}),frameRate:animation.frameRate,repeat:animation.repeat});
+  }
+  for(let kind=0;kind<4;kind++){
+   const start=kind*4,end=start+3;
+   for(const state of [{name:"walk",frameRate:8+kind,repeat:-1},{name:"attack",frameRate:14,repeat:0}]){
+    const key=`enemy-${state.name}-${kind}`;
+    if(!this.anims.exists(key))this.anims.create({key,frames:this.anims.generateFrameNumbers(ENEMY_ATLAS.key,{start,end}),frameRate:state.frameRate,repeat:state.repeat});
+   }
   }
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
@@ -220,7 +227,26 @@ class AshenDepths extends Phaser.Scene{
   if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
   if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
   if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
-  for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);if(d<9*TW&&d>TW*.85){const vx=this.heroX-m.x,vy=this.heroY-m.y;m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;}else if(d<=TW*.85&&time-m.last>1050){m.last=time;this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));this.emit({type:"player",hp:this.hp,cp:this.cp});if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}}const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);m.ring.setStrokeStyle(2,0xc59b62,this.target===m?0.85:0);this.drawMobBar(m);}
+  for(const m of this.mobs){
+   if(m.dead)continue;
+   const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
+   const inReach=d<=TW*.85;
+   if(d<9*TW&&!inReach){
+    const vx=this.heroX-m.x,vy=this.heroY-m.y;
+    m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;
+    if(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-walk-${m.kind}`)m.body.play(`enemy-walk-${m.kind}`,true);
+   }else if(inReach&&time-m.last>1050){
+    m.last=time;m.body.play(`enemy-attack-${m.kind}`,true);
+    this.tweens.add({targets:m.body,scaleX:{from:m.body.scaleX*1.12,to:m.body.scaleX},duration:180,ease:"Quad.easeOut"});
+    this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));
+    this.emit({type:"player",hp:this.hp,cp:this.cp});
+    if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}
+   }else if(!inReach&&(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-idle-${m.kind}`)){
+    m.body.play(`enemy-idle-${m.kind}`,true);
+   }
+   const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);
+   m.ring.setStrokeStyle(2,0xc59b62,this.target===m?0.85:0);this.drawMobBar(m);
+  }
   const moving=!!(dx||dy||this.moveTo);
   const attacking=this.hero.anims.isPlaying&&this.hero.anims.currentAnim?.key===this.a("attack");
   if(!attacking)this.hero.play(this.a((dx||dy)?"run":moving?"walk":"idle"),true);
