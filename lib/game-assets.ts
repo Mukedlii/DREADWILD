@@ -44,19 +44,18 @@ export type HeroSheet = {
 };
 
 /**
- * Generated transparent 4x4 WebP atlas from the 16-frame Ember Sage animation.
- * Frame rows: movement (0-7), attack (8-11), idle/recovery (12-15).
- * The same painted base character is used for Dreadwolf with a dark tint until
- * a dedicated Dreadwolf atlas is generated.
+ * Full-resolution transparent 4x4 WebP atlases (384x256 frames) built from the
+ * painted 16-frame hero animations. Frame 0 is the standing pose, 0-3 walk,
+ * 4-7 run, 8-11 attack (staff cast for the Sage, sword for the Dreadwolf).
  */
 export const HERO_SHEETS: Record<"sage" | "wolf", HeroSheet> = {
-  sage: { key: "hero-sage", url: "/characters/ember-sage-atlas.webp", frameWidth: 48, frameHeight: 48, originY: 0.91, scale: 3.0 },
-  wolf: { key: "hero-wolf", url: "/characters/ember-sage-atlas.webp", frameWidth: 48, frameHeight: 48, originY: 0.91, scale: 3.0 },
+  sage: { key: "hero-sage", url: "/characters/ember-sage-hd.webp", frameWidth: 384, frameHeight: 256, originY: 0.94, scale: 0.55 },
+  wolf: { key: "hero-wolf", url: "/characters/dreadwolf-hd.webp", frameWidth: 384, frameHeight: 256, originY: 0.94, scale: 0.55 },
 };
 
 export const HERO_SHEET_ANIMATIONS: { name: string; start: number; end: number; frameRate: number; repeat: number }[] = [
-  { name: "idle", start: 12, end: 15, frameRate: 6, repeat: -1 },
-  { name: "walk", start: 0, end: 3, frameRate: 9, repeat: -1 },
+  { name: "idle", start: 0, end: 0, frameRate: 1, repeat: -1 },
+  { name: "walk", start: 0, end: 3, frameRate: 8, repeat: -1 },
   { name: "run", start: 4, end: 7, frameRate: 13, repeat: -1 },
   { name: "attack", start: 8, end: 11, frameRate: 12, repeat: 0 },
 ];
