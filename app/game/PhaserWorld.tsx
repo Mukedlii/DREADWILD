@@ -241,8 +241,8 @@ class AshenDepths extends Phaser.Scene{
     this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));
     this.emit({type:"player",hp:this.hp,cp:this.cp});
     if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}
-   }else if(!inReach&&(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-idle-${m.kind}`)){
-    m.body.play(`enemy-idle-${m.kind}`,true);
+   }else if(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-attack-${m.kind}`){
+    if(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-idle-${m.kind}`)m.body.play(`enemy-idle-${m.kind}`,true);
    }
    const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);
    m.ring.setStrokeStyle(2,0xc59b62,this.target===m?0.85:0);this.drawMobBar(m);
