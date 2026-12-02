@@ -50,8 +50,8 @@ export type HeroSheet = {
 };
 
 export const HERO_SHEETS: Record<"sage" | "wolf", HeroSheet> = {
-  sage: { key: "hero-sage", url: "/characters/hero-rogue.png", frameWidth: 272, frameHeight: 244, originY: 230 / 244, scale: 0.56 },
-  wolf: { key: "hero-wolf", url: "/characters/hero-warrior.png", frameWidth: 292, frameHeight: 260, originY: 246 / 260, scale: 0.54 },
+  sage: { key: "hero-sage", url: "/characters/dreadwild-rogue.svg", frameWidth: 128, frameHeight: 128, originY: 0.94, scale: 1.28 },
+  wolf: { key: "hero-wolf", url: "/characters/dreadwild-rogue.svg", frameWidth: 128, frameHeight: 128, originY: 0.94, scale: 1.28 },
 };
 
 export const HERO_SHEET_ANIMATIONS: { name: string; start: number; end: number; frameRate: number; repeat: number }[] = [
@@ -76,6 +76,6 @@ export const ENEMY_ATLAS: SpriteAtlas = {
 };
 
 export const WORLD_ASSETS = {
-  painted: { key: "ashen-world", url: "/world/ashen-marches-painted.webp" },
+  painted: { key: "ashen-world", url: "/world/ashen-marches.svg" },
   scene: { key: "ashen-scene", url: "/world/ashen-marches-scene.svg" },
 } as const;
