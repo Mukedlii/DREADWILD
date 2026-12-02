@@ -48,15 +48,15 @@ class AshenDepths extends Phaser.Scene{
   }
   this.cameras.main.setBackgroundColor("#090d0b");
   this.drawWorld();
-  if(!this.inDungeon)this.drawWorldProps();
+  // The painted environment already contains its architecture, ruins and foliage.\n  // Do not overlay the old flat geometric props on top of the artwork.
   this.drawPortal();
   this.hero=this.makeHero();this.add.existing(this.hero);
   this.heroShadow=this.add.ellipse(0,0,34,13,0x000000,.5);this.heroShadow.setDepth(2);
   this.hero.setDepth(20);
   this.spawnMobs();
   this.addAtmosphere();
-  this.cameras.main.setBounds(0,0,OX*2,OY+MAP*TW*.5+120);
-  this.cameras.main.startFollow(this.hero,true,.09,.09);this.cameras.main.setZoom(1.12);
+  this.cameras.main.setBounds(0,0,1664,960);
+  this.cameras.main.startFollow(this.hero,true,.09,.09);this.cameras.main.setZoom(.72);
   this.cursors=this.input.keyboard!.createCursorKeys();
   this.keys=this.input.keyboard!.addKeys({w:Phaser.Input.Keyboard.KeyCodes.W,a:Phaser.Input.Keyboard.KeyCodes.A,s:Phaser.Input.Keyboard.KeyCodes.S,d:Phaser.Input.Keyboard.KeyCodes.D,space:Phaser.Input.Keyboard.KeyCodes.SPACE,q:Phaser.Input.Keyboard.KeyCodes.Q,e:Phaser.Input.Keyboard.KeyCodes.E,r:Phaser.Input.Keyboard.KeyCodes.R,f:Phaser.Input.Keyboard.KeyCodes.F}) as Record<string,Phaser.Input.Keyboard.Key>;
   this.input.on("pointerdown",(p:Phaser.Input.Pointer)=>{
@@ -82,12 +82,12 @@ class AshenDepths extends Phaser.Scene{
   }
   this.heroLight=this.add.image(0,0,"d2-light").setBlendMode(Phaser.BlendModes.ADD).setAlpha(.32).setScale(2.3).setDepth(99990);
   this.tweens.add({targets:this.heroLight,alpha:{from:.24,to:.38},yoyo:true,repeat:-1,duration:520,ease:"Sine.easeInOut"});
-  this.add.image(480,300,"d2-vignette").setScrollFactor(0).setDisplaySize(1240,780).setDepth(99999);
+  this.add.image(480,300,"d2-vignette").setScrollFactor(0).setDisplaySize(1240,700).setDepth(99999);
  }
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
-  // Restore the original full-resolution SVG environment while the replacement painted map is prepared.
-  const worldTexture=this.textures.exists(WORLD_ASSETS.scene.key)?WORLD_ASSETS.scene.key:WORLD_ASSETS.painted.key;
+  // Render the full-resolution vector world; avoid stretching the legacy low-res scene image.
+  // Prefer the full-resolution vector environment. The legacy scene.svg embeds a\n  // 480x277 JPEG and becomes visibly blurred when stretched across the game world.\n  const worldTexture=this.textures.exists(WORLD_ASSETS.painted.key)?WORLD_ASSETS.painted.key:WORLD_ASSETS.scene.key;
   this.add.image(832,480,worldTexture).setDisplaySize(1664,960).setDepth(0);
  }
  drawWorldProps(){
@@ -156,9 +156,9 @@ class AshenDepths extends Phaser.Scene{
  isDungeonWalkable(x:number,y:number){if(!this.inDungeon)return true;const tx=Math.floor(x/TW),ty=Math.floor(y/TW);return (tx>=3&&tx<=9&&ty>=11&&ty<=17)||(tx>=8&&tx<=18&&ty>=8&&ty<=18)||(tx>=16&&tx<=23&&ty>=3&&ty<=10)||(tx>=10&&tx<=16&&ty>=2&&ty<=9)||(tx>=18&&tx<=23&&ty>=8&&ty<=13);}
  makeHero(){
   const sheet=HERO_SHEETS[this.form],has=this.textures.exists(sheet.key);
-  const hero=has?this.add.sprite(0,0,sheet.key,0).setOrigin(.5,sheet.originY).setScale(sheet.scale):this.add.sprite(0,0,"hero-rogue",0).setOrigin(.5,.94).setScale(1.02);
+  const hero=has?this.add.sprite(0,0,sheet.key,0).setOrigin(.5,sheet.originY).setScale(sheet.scale):this.add.sprite(0,0,"hero-rogue",0).setOrigin(.5,.94).setScale(1.22);
   hero.play(this.a("idle"));
-  if(!has&&this.form==="wolf")hero.setTint(0xd9a0a0);
+  if(this.form==="wolf")hero.setTint(0xc58b86);
   return hero;
  }
  rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);this.cameras.main.startFollow(this.hero,true,.09,.09);}
@@ -170,7 +170,7 @@ class AshenDepths extends Phaser.Scene{
   if(this.inDungeon)this.makeMob("THE HOLLOW KING",3,920*this.dungeonFloor,34,29*this.dungeonFloor,13*TW,4*TW);
  }
  makeMob(name:string,kind:number,hp:number,speed:number,damage:number,x:number,y:number){
-  const p=project(x,y),shadow=this.add.ellipse(p.x,p.y+5,name==="THE HOLLOW KING"?70:42,name==="THE HOLLOW KING"?23:14,0x020403,.62).setDepth(p.y+1),ring=this.add.ellipse(p.x,p.y+4,52,18,0x000000,0).setStrokeStyle(2,0xc59b62,.0),sprite=this.add.sprite(p.x,p.y,"enemy-sheet",kind*4).setOrigin(.5,.92).setScale(name==="THE HOLLOW KING"?1.5:kind===2?1.12:1);
+  const p=project(x,y),shadow=this.add.ellipse(p.x,p.y+5,name==="THE HOLLOW KING"?70:42,name==="THE HOLLOW KING"?23:14,0x020403,.62).setDepth(p.y+1),ring=this.add.ellipse(p.x,p.y+4,52,18,0x000000,0).setStrokeStyle(2,0xc59b62,.0),sprite=this.add.sprite(p.x,p.y,"enemy-sheet",kind*4).setOrigin(.5,.92).setScale(name==="THE HOLLOW KING"?1.65:kind===2?1.28:1.16);
   sprite.play("enemy-idle-"+kind);
   if(name==="THE HOLLOW KING")sprite.setTint(0xd4a08b);
   const label=this.add.text(p.x,p.y-(name==="THE HOLLOW KING"?112:70),name,{fontFamily:"Georgia",fontSize:"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
@@ -231,4 +231,4 @@ class AshenDepths extends Phaser.Scene{
   if(time-this.lastPulse>180){this.lastPulse=time;this.cp=Math.min(100,this.cp+.18);this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
 }
-export default function PhaserWorld({form,onEvent,stats,skills}:Props){const host=useRef<HTMLDivElement>(null),game=useRef<Phaser.Game|null>(null),cb=useRef(onEvent);cb.current=onEvent;useEffect(()=>{if(!host.current)return;const scene=new AshenDepths(e=>cb.current(e),form,stats,skills);game.current=new Phaser.Game({type:Phaser.AUTO,parent:host.current,width:960,height:600,backgroundColor:"#090d0b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false,transparent:false},scene});const onStats=(event:Event)=>{const detail=(event as CustomEvent<{damage:number;maxHp:number;armor:number;skills:Record<string,number>}>).detail;game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",detail);};window.addEventListener("dread-stats",onStats);return()=>{window.removeEventListener("dread-stats",onStats);game.current?.destroy(true);game.current=null;};},[]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("form-change",form);},[form]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",{...stats,skills});},[stats.damage,stats.maxHp,stats.armor,skills]);return <div ref={host} className="phaser-host" aria-label="DREADWILD izometrikus akció-RPG világ"/>;}
+export default function PhaserWorld({form,onEvent,stats,skills}:Props){const host=useRef<HTMLDivElement>(null),game=useRef<Phaser.Game|null>(null),cb=useRef(onEvent);cb.current=onEvent;useEffect(()=>{if(!host.current)return;const scene=new AshenDepths(e=>cb.current(e),form,stats,skills);game.current=new Phaser.Game({type:Phaser.AUTO,parent:host.current,width:960,height:540,backgroundColor:"#090d0b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false,transparent:false},scene});const onStats=(event:Event)=>{const detail=(event as CustomEvent<{damage:number;maxHp:number;armor:number;skills:Record<string,number>}>).detail;game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",detail);};window.addEventListener("dread-stats",onStats);return()=>{window.removeEventListener("dread-stats",onStats);game.current?.destroy(true);game.current=null;};},[]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("form-change",form);},[form]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",{...stats,skills});},[stats.damage,stats.maxHp,stats.armor,skills]);return <div ref={host} className="phaser-host" aria-label="DREADWILD izometrikus akció-RPG világ"/>;}
