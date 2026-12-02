@@ -50,8 +50,8 @@ export type HeroSheet = {
  * a dedicated Dreadwolf atlas is generated.
  */
 export const HERO_SHEETS: Record<"sage" | "wolf", HeroSheet> = {
-  sage: { key: "hero-sage", url: "/characters/ember-sage-atlas.webp", frameWidth: 64, frameHeight: 64, originY: 0.91, scale: 2.5 },
-  wolf: { key: "hero-wolf", url: "/characters/ember-sage-atlas.webp", frameWidth: 64, frameHeight: 64, originY: 0.91, scale: 2.5 },
+  sage: { key: "hero-sage", url: "/characters/ember-sage-atlas.webp", frameWidth: 48, frameHeight: 48, originY: 0.91, scale: 3.0 },
+  wolf: { key: "hero-wolf", url: "/characters/ember-sage-atlas.webp", frameWidth: 48, frameHeight: 48, originY: 0.91, scale: 3.0 },
 };
 
 export const HERO_SHEET_ANIMATIONS: { name: string; start: number; end: number; frameRate: number; repeat: number }[] = [
