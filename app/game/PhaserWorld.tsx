@@ -94,8 +94,10 @@ class AshenDepths extends Phaser.Scene{
  drawWorld(){
   if(this.inDungeon){this.drawDungeon();return;}
   // Render the full-resolution vector world; avoid stretching the legacy low-res scene image.
-  // Prefer the full-resolution vector environment. The legacy scene.svg embeds a\n  // 480x277 JPEG and becomes visibly blurred when stretched across the game world.\n  const worldTexture=this.textures.exists(WORLD_ASSETS.painted.key)?WORLD_ASSETS.painted.key:WORLD_ASSETS.scene.key;
-  this.add.image(832,480,worldTexture).setDisplaySize(1664,960).setDepth(0);
+  // Prefer the full-resolution vector environment. The legacy scene.svg embeds a\n  // 480x277 JPEG and becomes visibly blurred when stretched across the game world.\n  const textureKey = this.textures.exists(WORLD_ASSETS.painted.key)
+   ? WORLD_ASSETS.painted.key
+   : WORLD_ASSETS.scene.key;
+  this.add.image(832,480,textureKey).setDisplaySize(1664,960).setDepth(0);
  }
  drawWorldProps(){
   // Layered props add depth and readable silhouettes over the painted ground.
