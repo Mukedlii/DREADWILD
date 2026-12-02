@@ -119,7 +119,7 @@
   height: auto !important;
   min-height: 0 !important;
   max-height: 720px;
-  aspect-ratio: 8 / 5;
+  aspect-ratio: 16 / 9;
 }
 .phaser-host {
   display: flex;
@@ -129,21 +129,21 @@
 .phaser-host canvas {
   width: 100% !important;
   height: 100% !important;
-  aspect-ratio: 8 / 5;
+  aspect-ratio: 16 / 9;
   object-fit: contain;
 }
 @media (max-width: 900px) {
   .world-frame {
     height: auto !important;
     min-height: 0 !important;
-    aspect-ratio: 8 / 5;
+    aspect-ratio: 16 / 9;
   }
 }
 @media (max-width: 600px) {
   .world-frame {
     height: auto !important;
     min-height: 0 !important;
-    aspect-ratio: 8 / 5;
+    aspect-ratio: 16 / 9;
   }
 }
 
@@ -153,7 +153,7 @@
   height: auto !important;
   min-height: 0 !important;
   max-height: none;
-  aspect-ratio: 8 / 5;
+  aspect-ratio: 16 / 9;
 }
 .phaser-host {
   width: 100%;
@@ -197,7 +197,7 @@
 }
 .d2-action-row button { white-space: nowrap; }
 @media (max-width: 600px) {
-  .world-frame { height: auto !important; min-height: 0 !important; aspect-ratio: 8 / 5; }
+  .world-frame { height: auto !important; min-height: 0 !important; aspect-ratio: 16 / 9; }
   .diablo-hud { bottom: 20px; }
   .d2-action-row { flex-wrap: wrap; }
   .d2-action-row button { flex: 1 1 30%; min-height: 34px; font-size: 7px; }
