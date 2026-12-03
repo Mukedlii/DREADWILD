@@ -60,10 +60,14 @@ export const HERO_SHEET_ANIMATIONS: { name: string; start: number; end: number; 
   { name: "attack", start: 8, end: 11, frameRate: 12, repeat: 0 },
 ];
 
+/**
+ * Enemy atlas: 4 rows (one per enemy kind) x 4 frames, 192x128 cells, built from
+ * the painted hero animations with per-kind recolouring.
+ */
 export const ENEMY_ATLAS: SpriteAtlas = {
   key: "enemy-sheet",
-  url: "/characters/dreadwild-enemies.svg",
-  frameWidth: 128,
+  url: "/characters/dreadwild-enemies-hd.webp",
+  frameWidth: 192,
   frameHeight: 128,
   animations: [0, 1, 2, 3].map((kind) => ({
     key: `enemy-idle-${kind}`,
@@ -75,6 +79,6 @@ export const ENEMY_ATLAS: SpriteAtlas = {
 };
 
 export const WORLD_ASSETS = {
-  painted: { key: "ashen-world", url: "/world/ashen-marches.svg" },
+  painted: { key: "ashen-world", url: "/world/ashen-marches-hd.webp" },
   scene: { key: "ashen-scene", url: "/world/ashen-marches-scene.svg" },
 } as const;
