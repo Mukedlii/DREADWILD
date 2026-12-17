@@ -214,3 +214,43 @@
 .world-actions button b{font:700 9px Cinzel,Georgia,serif;letter-spacing:1.1px}
 .world-actions button:active{transform:translateY(1px);filter:brightness(1.3)}
 @media(max-width:600px){.world-actions{right:7px;top:7px;gap:5px}.world-actions button{width:70px;min-height:48px}.world-actions button span{font-size:18px}.world-actions button b{font-size:7px;letter-spacing:.6px}}
+
+/* --- Red Stone market, player stall & PvP arena (feature/redstone-market-arena) --- */
+.gold-amount{font:700 13px Cinzel,Georgia,serif!important;letter-spacing:1px;color:#f0d68a!important;text-shadow:0 0 9px #b8860b66,0 1px 2px #000;background:linear-gradient(180deg,#f6e2a0,#c9a24f);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.market-title{font:600 9px Cinzel,Georgia,serif;letter-spacing:1.3px;color:#b49a67;border-bottom:1px solid #354034;padding-bottom:6px;margin:18px 0 8px}
+.market-title small{font:8px 'DM Sans';color:#849080;letter-spacing:.4px;margin-left:6px}
+.market-row{display:flex;align-items:center;gap:8px;padding:7px 6px;border:1px solid #29342b;background:#101613;margin-bottom:5px}
+.market-row>span{flex:1;min-width:0}
+.market-row b{font:600 10px Cinzel,Georgia,serif;color:#e6d9b8}
+.market-row>span b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.market-row small{display:block;font-size:8px;color:#899386;margin-top:3px;line-height:1.45}
+.market-row>b{font:700 10px Cinzel,Georgia,serif;color:#e8cd85;white-space:nowrap}
+.market-row button,.claim-btn,.duel-btn{padding:7px 9px;border:1px solid #927448;background:linear-gradient(180deg,#3a2f1e,#241d12);color:#ecd28e;font:600 8px Cinzel,Georgia,serif;letter-spacing:.8px;cursor:pointer;white-space:nowrap}
+.market-row button:hover,.claim-btn:hover,.duel-btn:hover{filter:brightness(1.3);border-color:#d0ad6b}
+.market-row button:disabled,.duel-btn:disabled{opacity:.35;cursor:not-allowed;filter:none}
+.market-empty{font-size:9px;color:#7e897d;padding:8px 2px;margin:0}
+.stall-box{margin-top:22px;padding:12px;border:1px solid #6d5938;background:linear-gradient(150deg,#191712,#0c100d);box-shadow:inset 0 0 18px #000}
+.stall-box .inventory-topline{margin-bottom:8px}
+.price-input{width:74px;padding:6px 5px;background:#0a0f0c;border:1px solid #4d5a45;color:#f0d68a;font:600 10px 'DM Sans';text-align:right}
+.price-input:focus{outline:none;border-color:#b08d4f}
+.foe-card{display:flex;align-items:center;gap:12px;padding:13px;margin-bottom:10px;border:1px solid #5d3a3a;background:radial-gradient(ellipse at 30% 20%,#463232,#150f10 78%);box-shadow:inset 0 0 16px #000}
+.foe-card .portrait-rune{font:34px Cinzel;color:#e0a49c}
+.foe-card b,.foe-card small{display:block}
+.foe-card b{font:600 12px Cinzel;color:#f0d9c8}
+.foe-card small{font-size:8px;color:#a08b84;margin-top:4px;letter-spacing:.6px}
+.foe-gear{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}
+.foe-gear span{font-size:8px;background:#171310;border:1px solid #3d3428;padding:3px 6px}
+.arena-actions{display:flex;gap:7px}
+.duel-btn{flex:1;padding:11px;font-size:10px}
+.duel-btn.ghost{background:#141a16;border-color:#3d4a3c;color:#a9b39e}
+.arena-log{margin-top:14px;padding:10px 11px;background:#070a08;border:1px solid #2c362c;max-height:300px;overflow:auto}
+.arena-log p{font-size:9px;line-height:1.55;color:#9aa78f;margin:5px 0}
+.arena-log p.duel-win{color:#a8d98a;font-weight:700}
+.arena-log p.duel-lose{color:#e08a7a;font-weight:700}
+.arena-log .duel-note{color:#c9b98a;font-style:italic}
+
+/* Gothic polish: deeper panels, glowing active tab, fog & vignette over the world */
+.rpg-panel{background:linear-gradient(160deg,#131815,#090d0b)}
+.side-tabs button.active{box-shadow:inset 0 0 12px #b8860b2e,0 0 6px #000}
+.dread-header{box-shadow:0 1px 0 #000,inset 0 -12px 18px -12px #b8860b33}
+.world-frame::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,transparent 52%,#00000059 82%,#000000a6 100%),linear-gradient(to top,#05070acc 0%,transparent 22%),linear-gradient(to bottom,#05070a8c 0%,transparent 16%)}
