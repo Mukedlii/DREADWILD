@@ -19,6 +19,7 @@ npm run dev
 - WASD / arrow keys: direct movement (overrides click-to-move)
 - Space or STRIKE: attack the nearest enemy; Q: Frost Nova; R: Soulrend; F: enter/leave the Hollow Crypt at the portal
 - Enemies have aggro range, chase and attack states, hit flash, knockback and floating damage numbers; HP bars float above their heads
+- **Ground loot (Diablo 2-style):** kills drop the actual item onto the ground — rarity-colored glow, slot glyph and the item's name on a dark label above it (labels stack when drops pile up). Walk over an item or click it (or its label) to pick it up; with a full backpack (60) the item stays on the ground and the log tells you. Ground loot survives zone changes for the session, and the painted world is darkened/desaturated with a grim ground wash for the Diablo mood
 - Inventory: inspect and equip drops
 - Character: view attributes and rebirth progress
 
