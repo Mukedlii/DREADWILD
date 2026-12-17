@@ -2,15 +2,24 @@
 import {useEffect,useRef} from "react";
 import Phaser from "phaser";
 import { ENEMY_ATLAS, HERO_ATLAS, HERO_SHEETS, HERO_SHEET_ANIMATIONS, WORLD_ASSETS } from "@/lib/game-assets";
+import { RARITY_COLORS, rollItem } from "@/lib/rpg";
+import type { GearItem } from "@/lib/rpg";
 
 export type GameEvent =
  | {type:"player";hp:number;cp:number}
  | {type:"kill";name:string}
- | {type:"loot"}
+ | {type:"loot";item?:GearItem}
  | {type:"log";text:string};
-type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void;stats:{damage:number;maxHp:number;armor:number};skills:Record<string,number>};
+type WorldStats={damage:number;maxHp:number;armor:number;level?:number;bagCount?:number};
+type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void;stats:WorldStats;skills:Record<string,number>};
 type Mob={root:Phaser.GameObjects.Container;body:Phaser.GameObjects.Sprite;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hx:number;hy:number;hp:number;maxHp:number;name:string;speed:number;damage:number;kind:number;boss:boolean;dead:boolean;lastAttack:number;kx:number;ky:number;wanderAt:number;wx:number;wy:number};
-type Drop={root:Phaser.GameObjects.Container;x:number;y:number};
+/** A real item lying on the ground: glow + slot glyph in the world, D2-style name label floating above it. */
+type GroundDrop={root:Phaser.GameObjects.Container;glow:Phaser.GameObjects.Ellipse;label:Phaser.GameObjects.Text;item:GearItem;x:number;y:number;labelY:number};
+type StoredDrop={item:GearItem;x:number;y:number};
+/** Ground loot survives zone changes for the whole page session (it is not written into the save). */
+const groundLootStore:Record<string,StoredDrop[]>={};
+const SLOT_GLYPH:Record<GearItem["slot"],string>={weapon:"⚔",helm:"♜",armor:"▣",gloves:"♧",boots:"⌑",belt:"═",ring:"◉",amulet:"◇"};
+const BAG_LIMIT=60;
 type Bolt={dot:Phaser.GameObjects.Arc;target:Mob|null;x:number;y:number;vx:number;vy:number;damage:number;life:number};
 type Obstacle={x:number;y:number;r:number};
 
@@ -47,17 +56,21 @@ class AshenDepths extends Phaser.Scene{
  heroLight!:Phaser.GameObjects.Image;
  heroX=WILDS_SPAWN.x;heroY=WILDS_SPAWN.y;hp=180;cp=35;form:"sage"|"wolf"="sage";
  facing=1;lungeX=0;lungeY=0;
- mobs:Mob[]=[];drops:Drop[]=[];bolts:Bolt[]=[];
- target:Mob|null=null;moveTo:{x:number;y:number}|null=null;
+ mobs:Mob[]=[];drops:GroundDrop[]=[];bolts:Bolt[]=[];
+ target:Mob|null=null;moveTo:{x:number;y:number}|null=null;pickupTarget:GroundDrop|null=null;
+ heroLevel=1;bagCount=0;lastFullBagMsg=0;zoneKey="wilds";
  inDungeon=false;dungeonFloor=1;
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
  lastAttack=0;lastPulse=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};
  damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;
  dmgPool:Phaser.GameObjects.Text[]=[];dmgIdx=0;
- constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
+ constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:WorldStats,skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;this.heroLevel=stats.level||1;this.bagCount=stats.bagCount||0;}
  init(data?:{dungeon?:boolean;floor?:number}){
+  // Stash the ground loot of the zone we are leaving; create() restores the new zone's pile.
+  groundLootStore[this.zoneKey]=this.drops.map(d=>({item:d.item,x:d.x,y:d.y}));
   this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;
-  this.mobs=[];this.drops=[];this.bolts=[];this.target=null;this.moveTo=null;
+  this.zoneKey=this.inDungeon?"dungeon-"+this.dungeonFloor:"wilds";
+  this.mobs=[];this.drops=[];this.bolts=[];this.target=null;this.moveTo=null;this.pickupTarget=null;
   const s=this.inDungeon?DUNGEON_SPAWN:WILDS_SPAWN;this.heroX=s.x;this.heroY=s.y;
   this.hp=Math.min(this.hp,this.maxHp);this.damageMultiplier=1;this.damageReduction=0;
  }
@@ -90,10 +103,12 @@ class AshenDepths extends Phaser.Scene{
   }
   this.cameras.main.setBackgroundColor("#090d0b");
   if(this.inDungeon)this.drawDungeon();else this.drawWilds();
+  this.addGrimOverlay();
   this.drawPortal();
-  this.heroShadow=this.add.ellipse(this.heroX,this.heroY+8,36,13,0x000000,.5);
+  this.heroShadow=this.add.ellipse(this.heroX,this.heroY+8,42,14,0x000000,.58);
   this.hero=this.makeHero();this.add.existing(this.hero);
   this.spawnMobs();
+  this.restoreGroundLoot();
   this.addAtmosphere();
   for(let i=0;i<24;i++){const t=this.add.text(0,0,"",{fontFamily:"Georgia",fontSize:"15px",color:"#f3d9a4",stroke:"#0a0503",strokeThickness:4}).setOrigin(.5).setDepth(95000).setVisible(false);this.dmgPool.push(t);}
   const cam=this.cameras.main;
@@ -105,11 +120,20 @@ class AshenDepths extends Phaser.Scene{
   this.keys=this.input.keyboard!.addKeys({w:Phaser.Input.Keyboard.KeyCodes.W,a:Phaser.Input.Keyboard.KeyCodes.A,s:Phaser.Input.Keyboard.KeyCodes.S,d:Phaser.Input.Keyboard.KeyCodes.D,space:Phaser.Input.Keyboard.KeyCodes.SPACE,q:Phaser.Input.Keyboard.KeyCodes.Q,e:Phaser.Input.Keyboard.KeyCodes.E,r:Phaser.Input.Keyboard.KeyCodes.R,f:Phaser.Input.Keyboard.KeyCodes.F}) as Record<string,Phaser.Input.Keyboard.Key>;
   this.input.on("pointerdown",(p:Phaser.Input.Pointer)=>{
    const wp=this.cameras.main.getWorldPoint(p.x,p.y);
+   // Clicking a ground item (or its floating name label) walks the hero over to pick it up.
+   let drop:GroundDrop|null=null,dropD=48;
+   for(const d of this.drops){
+    const dist=Phaser.Math.Distance.Between(wp.x,wp.y,d.x,d.y);
+    const labelDist=(Math.abs(wp.x-d.x)<=d.label.width/2+10&&Math.abs(wp.y-d.labelY)<=13)?0:999;
+    const eff=Math.min(dist,labelDist);
+    if(eff<dropD){dropD=eff;drop=d;}
+   }
+   if(drop){this.pickupTarget=drop;this.target=null;this.moveTo=null;return;}
    let best:Mob|null=null,bestD=64;
    for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(wp.x,wp.y,m.x,m.y-26);if(d<bestD){bestD=d;best=m;}}
-   if(best){this.target=best;this.moveTo=null;}
+   if(best){this.target=best;this.moveTo=null;this.pickupTarget=null;}
    else{
-    this.target=null;
+    this.target=null;this.pickupTarget=null;
     const tx=Phaser.Math.Clamp(wp.x,26,WORLD_W-26),ty=Phaser.Math.Clamp(wp.y,26,WORLD_H-26);
     this.moveTo={x:tx,y:ty};
     const ripple=this.add.circle(tx,ty,5,0xc59b62,.0).setStrokeStyle(2,0xd8bc84,.9).setDepth(3);
@@ -118,14 +142,15 @@ class AshenDepths extends Phaser.Scene{
   });
   const handler=()=>this.basicAttack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");const potionHandler=(event:Event)=>this.drinkPotion((event as CustomEvent<{kind:"health"|"mana"}>).detail?.kind||"health");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);window.addEventListener("dread-potion",potionHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);window.removeEventListener("dread-potion",potionHandler);});
   this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form){this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
-  this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
+  this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>;level?:number;bagCount?:number})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;if(typeof v.level==="number")this.heroLevel=v.level;if(typeof v.bagCount==="number")this.bagCount=v.bagCount;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
   this.emit({type:"player",hp:this.hp,cp:this.cp});
   this.emit({type:"log",text:this.inDungeon?"A Hollow Crypt mélye sötét és csendes. A király a szentélyben vár.":"Kattints a mozgáshoz, kattints ellenfélre a támadáshoz."});
  }
  /* ------------------------------------------------------------------ world */
  drawWilds(){
   const textureKey=this.textures.exists(WORLD_ASSETS.painted.key)?WORLD_ASSETS.painted.key:WORLD_ASSETS.scene.key;
-  this.add.image(WORLD_W/2,WORLD_H/2,textureKey).setDisplaySize(WORLD_W,WORLD_H).setDepth(0);
+  // Grim treatment: the painted backdrop is darkened and desaturated so the scene reads Diablo, not postcard.
+  this.add.image(WORLD_W/2,WORLD_H/2,textureKey).setDisplaySize(WORLD_W,WORLD_H).setDepth(0).setTint(0x8d867a);
   // Drawn props sit exactly on their colliders, so what blocks you is what you see.
   for(const prop of WILDS_PROPS){
    const c=this.add.container(prop.x,prop.y);c.setDepth(prop.y+6);
@@ -168,6 +193,14 @@ class AshenDepths extends Phaser.Scene{
   portal.add([this.add.ellipse(0,7,74,26,0x000000,.65),this.add.ellipse(0,-7,44,18,0x34251f,.95).setStrokeStyle(4,0x92704c),this.add.ellipse(0,-14,32,13,0x7e3f61,.55).setStrokeStyle(3,0xc17a8c,.9),this.add.ellipse(0,-15,20,8,0xb56d88,.25)]);
   portal.setDepth(pos.y+8);this.tweens.add({targets:portal,alpha:{from:.82,to:1},yoyo:true,repeat:-1,duration:1100});
   this.add.text(pos.x,pos.y-56,this.inDungeon?"EXIT TO THE WILDS":"ENTER THE HOLLOW CRYPT",{fontFamily:"Georgia",fontSize:"10px",color:"#d5b987",stroke:"#080b09",strokeThickness:4}).setOrigin(.5).setDepth(pos.y+20);
+ }
+ /** A thin dark wash over the ground painting only (depth 2: above the backdrop, below every prop and actor), plus soft dirt blotches in the wilds. */
+ addGrimOverlay(){
+  this.add.rectangle(WORLD_W/2,WORLD_H/2,WORLD_W,WORLD_H,0x060705,this.inDungeon?.14:.22).setDepth(2);
+  if(this.inDungeon)return;
+  for(let i=0;i<14;i++){
+   this.add.ellipse(Phaser.Math.Between(80,WORLD_W-80),Phaser.Math.Between(80,WORLD_H-80),Phaser.Math.Between(90,260),Phaser.Math.Between(36,90),0x000000,Phaser.Math.FloatBetween(.05,.1)).setDepth(2);
+  }
  }
  /** Dark, foggy Diablo-style mood: vignette, drifting fog and a warm light that follows the hero. */
  addAtmosphere(){
@@ -252,6 +285,43 @@ class AshenDepths extends Phaser.Scene{
   m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);m.bar.fillRect(-width/2,barY,width,5);
   m.bar.fillStyle(m.boss?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);
   m.bar.fillRect(-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);
+ }
+ /* ------------------------------------------------------------ ground loot */
+ /** Diablo 2 ground loot: the item itself lies in the world — rarity glow on the dirt, slot glyph, and its name on a dark label above it. No more lone star. */
+ spawnGroundItem(item:GearItem,x:number,y:number){
+  const color=Phaser.Display.Color.HexStringToColor(RARITY_COLORS[item.rarity]).color;
+  const root=this.add.container(x,y);root.setDepth(y+4);
+  const shadow=this.add.ellipse(0,3,26,9,0x000000,.5);
+  const glow=this.add.ellipse(0,3,42,15,color,.26);
+  const glyph=this.add.text(0,-8,SLOT_GLYPH[item.slot],{fontFamily:"Georgia",fontSize:"17px",color:RARITY_COLORS[item.rarity],stroke:"#060504",strokeThickness:4}).setOrigin(.5);
+  root.add([shadow,glow,glyph]);
+  this.tweens.add({targets:glow,alpha:{from:.15,to:.36},scaleX:{from:.92,to:1.08},yoyo:true,repeat:-1,duration:900,ease:"Sine.easeInOut"});
+  const label=this.add.text(x,y-36,item.name,{fontFamily:"Georgia",fontSize:"12px",color:RARITY_COLORS[item.rarity],backgroundColor:"rgba(4,4,6,0.78)",padding:{x:7,y:3},stroke:"#000000",strokeThickness:3}).setOrigin(.5).setDepth(94000);
+  this.drops.push({root,glow,label,item,x,y,labelY:y-36});
+  this.layoutDropLabels();
+ }
+ /** Stack nearby labels upward so a pile of drops stays readable, like Diablo 2's label column. */
+ layoutDropLabels(){
+  const sorted=[...this.drops].sort((a,b)=>a.y-b.y||a.x-b.x);
+  const placed:{x:number;y:number;half:number}[]=[];
+  for(const d of sorted){
+   const half=d.label.width/2+4;
+   let ly=d.y-36,guard=0;
+   while(guard++<48&&placed.some(p=>Math.abs(p.y-ly)<16&&Math.abs(p.x-d.x)<p.half+half))ly-=17;
+   d.labelY=ly;d.label.setPosition(d.x,ly);
+   placed.push({x:d.x,y:ly,half});
+  }
+ }
+ destroyDrop(d:GroundDrop){
+  this.tweens.killTweensOf(d.glow);
+  d.root.destroy();d.label.destroy();
+  this.drops=this.drops.filter(x=>x!==d);
+  if(this.pickupTarget===d)this.pickupTarget=null;
+  this.layoutDropLabels();
+ }
+ /** Rebuild the ground items stashed for this zone (see init): loot stays where it fell when you leave and return. */
+ restoreGroundLoot(){
+  for(const s of groundLootStore[this.zoneKey]||[])this.spawnGroundItem(s.item,s.x,s.y);
  }
  /* ---------------------------------------------------------------- combat */
  nearestEnemy(maxDist:number,fromX=this.heroX,fromY=this.heroY):Mob|null{
@@ -351,9 +421,8 @@ class AshenDepths extends Phaser.Scene{
   this.emit({type:"kill",name:m.name});
   if(this.target===m)this.target=null;
   if(m.boss||Math.random()<.78){
-   const root=this.add.container(m.x,m.y);root.setDepth(m.y+4);
-   root.add([this.add.ellipse(0,3,24,9,0x000000,.5),this.add.star(0,-5,4,5,11,0x9bc4bc).setStrokeStyle(2,0xe7d19a)]);
-   this.drops.push({root,x:m.x,y:m.y});
+   const sx=Phaser.Math.Clamp(m.x+Phaser.Math.Between(-10,10),24,WORLD_W-24),sy=Phaser.Math.Clamp(m.y+Phaser.Math.Between(-6,10),24,WORLD_H-24);
+   this.spawnGroundItem(rollItem(this.heroLevel),sx,sy);
   }
   if(!m.boss)this.time.delayedCall(12000,()=>{
    m.x=m.hx;m.y=m.hy;m.hp=m.maxHp;m.dead=false;m.kx=0;m.ky=0;
@@ -391,13 +460,19 @@ class AshenDepths extends Phaser.Scene{
   if(dx||dy){
    const l=Math.hypot(dx,dy);
    moving=this.slideHero(dx/l*speed*dt,dy/l*speed*dt);
-   this.moveTo=null;this.target=null;this.facing=dx<0?-1:dx>0?1:this.facing;
+   this.moveTo=null;this.target=null;this.pickupTarget=null;this.facing=dx<0?-1:dx>0?1:this.facing;
   }else if(this.target&&!this.target.dead){
    const m=this.target,d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
    if(d>this.attackRange()-8){
     moving=this.slideHero((m.x-this.heroX)/d*speed*dt,(m.y-this.heroY)/d*speed*dt);
     this.facing=m.x<this.heroX?-1:1;
    }else this.basicAttack();
+  }else if(this.pickupTarget){
+   const d=this.pickupTarget,dist=Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y);
+   if(dist>26){
+    moving=this.slideHero((d.x-this.heroX)/dist*speed*dt,(d.y-this.heroY)/dist*speed*dt);
+    this.facing=d.x<this.heroX?-1:1;
+   }
   }else if(this.moveTo){
    const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);
    if(d<7)this.moveTo=null;
@@ -470,13 +545,20 @@ class AshenDepths extends Phaser.Scene{
   this.hero.setDepth(this.heroY+20);
   this.heroShadow.setPosition(this.heroX,this.heroY+8);this.heroShadow.setDepth(this.heroY+1);
   if(this.heroLight)this.heroLight.setPosition(this.heroX,this.heroY-26);
-  /* --- loot pickup --- */
-  this.drops=this.drops.filter(dr=>{
-   if(Phaser.Math.Distance.Between(this.heroX,this.heroY,dr.x,dr.y)<34){dr.root.destroy();this.emit({type:"loot"});return false;}
-   return true;
-  });
+  /* --- ground loot pickup: walk over (or click) an item to take it; a full bag leaves it lying on the ground --- */
+  for(const d of [...this.drops]){
+   if(Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y)>=34)continue;
+   if(this.bagCount>=BAG_LIMIT){
+    if(time-this.lastFullBagMsg>2600){this.lastFullBagMsg=time;this.emit({type:"log",text:"A hátizsákod tele van ("+BAG_LIMIT+") — a tárgy a földön marad: "+d.item.name});}
+    if(this.pickupTarget===d)this.pickupTarget=null;
+    continue;
+   }
+   const item=d.item;
+   this.destroyDrop(d);
+   this.emit({type:"loot",item});
+  }
   /* --- CP regen pulse (same cadence as before) --- */
   if(time-this.lastPulse>180){this.lastPulse=time;this.cp=Math.min(100,this.cp+.18);this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
 }
-export default function PhaserWorld({form,onEvent,stats,skills}:Props){const host=useRef<HTMLDivElement>(null),game=useRef<Phaser.Game|null>(null),cb=useRef(onEvent);cb.current=onEvent;useEffect(()=>{if(!host.current)return;const scene=new AshenDepths(e=>cb.current(e),form,stats,skills);game.current=new Phaser.Game({type:Phaser.AUTO,parent:host.current,width:960,height:540,backgroundColor:"#090d0b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false,transparent:false},scene});const onStats=(event:Event)=>{const detail=(event as CustomEvent<{damage:number;maxHp:number;armor:number;skills:Record<string,number>}>).detail;game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",detail);};window.addEventListener("dread-stats",onStats);return()=>{window.removeEventListener("dread-stats",onStats);game.current?.destroy(true);game.current=null;};},[]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("form-change",form);},[form]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",{...stats,skills});},[stats.damage,stats.maxHp,stats.armor,skills]);return <div ref={host} className="phaser-host" aria-label="DREADWILD izometrikus akció-RPG világ"/>;}
+export default function PhaserWorld({form,onEvent,stats,skills}:Props){const host=useRef<HTMLDivElement>(null),game=useRef<Phaser.Game|null>(null),cb=useRef(onEvent);cb.current=onEvent;useEffect(()=>{if(!host.current)return;const scene=new AshenDepths(e=>cb.current(e),form,stats,skills);game.current=new Phaser.Game({type:Phaser.AUTO,parent:host.current,width:960,height:540,backgroundColor:"#090d0b",scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},render:{antialias:true,pixelArt:false,transparent:false},scene});const onStats=(event:Event)=>{const detail=(event as CustomEvent<{damage:number;maxHp:number;armor:number;skills:Record<string,number>}>).detail;game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",detail);};window.addEventListener("dread-stats",onStats);return()=>{window.removeEventListener("dread-stats",onStats);game.current?.destroy(true);game.current=null;};},[]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("form-change",form);},[form]);useEffect(()=>{game.current?.scene.getScene("AshenDepths")?.events.emit("stats-change",{...stats,skills});},[stats.damage,stats.maxHp,stats.armor,stats.level,stats.bagCount,skills]);return <div ref={host} className="phaser-host" aria-label="DREADWILD izometrikus akció-RPG világ"/>;}
