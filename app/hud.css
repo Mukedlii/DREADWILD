@@ -48,8 +48,8 @@
  .d2-hud{--orb:54px;gap:2px;padding:14px 3px 3px}
  .d2-name{display:none}
  .d2-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:2px;border-width:1px}
- .d2-slot{aspect-ratio:auto;height:30px;max-width:none;border-width:1px}
- .d2-slot i{font-size:15px}
+ .d2-slot{aspect-ratio:auto;height:44px;max-width:none;border-width:1px}
+ .d2-slot i{font-size:17px}
  .d2-slot kbd,.d2-slot small{display:none}
  .d2-slot b{font-size:8px}
  .d2-xp{height:6px}
