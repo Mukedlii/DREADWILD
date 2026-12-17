@@ -14,10 +14,19 @@ npm run dev
 ```
 
 ## Controls
-- WASD / arrow keys: move
-- Space or STRIKE: attack nearby enemies
+- **Click: move** (click-to-move, Diablo / Path of Exile style); a click ripple marks the destination
+- **Click an enemy: hunt it down and attack** — the hero walks into range and keeps attacking; melee as the Dreadwolf, projectiles as the Ember Sage
+- WASD / arrow keys: direct movement (overrides click-to-move)
+- Space or STRIKE: attack the nearest enemy; Q: Frost Nova; R: Soulrend; F: enter/leave the Hollow Crypt at the portal
+- Enemies have aggro range, chase and attack states, hit flash, knockback and floating damage numbers; HP bars float above their heads
 - Inventory: inspect and equip drops
 - Character: view attributes and rebirth progress
+
+The playable core (`app/game/PhaserWorld.tsx`) works in world pixel space with a
+lerp-follow camera clamped to the world bounds, axis-separated collision
+against the world edges, props and dungeon pillars, and a small
+aggro/chase/attack state machine per enemy. It talks to the React shell only
+through the original `GameEvent` / `dread-*` CustomEvent interface.
 
 ## Market, stall & arena
 - **Merchant (KERESKEDŐ tab):** every item has a gold value derived from its rarity, level and stats (`itemValue`). The merchant sells potions at fixed prices and a rotating stock of level-scaled gear at full value, and buys backpack items back at 35% of their value.

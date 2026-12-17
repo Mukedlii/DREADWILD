@@ -9,23 +9,58 @@ export type GameEvent =
  | {type:"loot"}
  | {type:"log";text:string};
 type Props={form:"sage"|"wolf";onEvent:(e:GameEvent)=>void;stats:{damage:number;maxHp:number;armor:number};skills:Record<string,number>};
-type Mob={body:Phaser.GameObjects.Sprite;shadow:Phaser.GameObjects.Ellipse;ring:Phaser.GameObjects.Ellipse;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hp:number;maxHp:number;name:string;speed:number;damage:number;last:number;dead:boolean;kind:number};
-type Drop={body:Phaser.GameObjects.Container;x:number;y:number};
+type Mob={root:Phaser.GameObjects.Container;body:Phaser.GameObjects.Sprite;bar:Phaser.GameObjects.Graphics;label:Phaser.GameObjects.Text;x:number;y:number;hx:number;hy:number;hp:number;maxHp:number;name:string;speed:number;damage:number;kind:number;boss:boolean;dead:boolean;lastAttack:number;kx:number;ky:number;wanderAt:number;wx:number;wy:number};
+type Drop={root:Phaser.GameObjects.Container;x:number;y:number};
+type Bolt={dot:Phaser.GameObjects.Arc;target:Mob|null;x:number;y:number;vx:number;vy:number;damage:number;life:number};
+type Obstacle={x:number;y:number;r:number};
 
-const TW=64,TH=32,MAP=26,OX=832,OY=40;
-const project=(x:number,y:number)=>({x:OX+(x-y)*.5,y:OY+(x+y)*.25});
-const unproject=(x:number,y:number)=>{const a=(x-OX)*2,b=(y-OY)*4;return{x:(a+b)*.5,y:(b-a)*.5};};
+/**
+ * DREADWILD playable core — Diablo / Path of Exile style top-down ARPG.
+ *
+ * The previous core moved the hero in isometric grid space projected onto a
+ * painted backdrop whose perspective did not match the projection, which made
+ * movement, clicking and targeting feel broken. This core works directly in
+ * world pixel space: click-to-move is pixel-accurate, the camera follows with
+ * a lerp inside world bounds, enemies run a small aggro/chase/attack state
+ * machine, and all communication with the React shell keeps the original
+ * GameEvent / CustomEvent interface.
+ */
+const WORLD_W=1664,WORLD_H=960;
+const HERO_RADIUS=16,MOB_RADIUS=16;
+const WILDS_SPAWN={x:832,y:560};
+const WILDS_PORTAL={x:832,y:884};
+const DUNGEON_SPAWN={x:340,y:730};
+const DUNGEON_PORTAL={x:215,y:615};
+/** Dungeon rooms in world pixels; walkable area is the union of these rects. */
+const DUNGEON_ROOMS=[{x:120,y:560,w:440,h:320},{x:470,y:625,w:300,h:130},{x:700,y:420,w:480,h:460},{x:862,y:170,w:160,h:330},{x:690,y:55,w:560,h:250}];
+const DUNGEON_PILLARS:Obstacle[]=[{x:800,y:520,r:20},{x:1080,y:520,r:20},{x:800,y:790,r:20},{x:1080,y:790,r:20},{x:970,y:140,r:20}];
+/** Wilds props double as obstacles: drawn dead trees and rock clusters. */
+const WILDS_PROPS:{x:number;y:number;r:number;kind:"tree"|"rock"}[]=[
+ {x:238,y:214,r:26,kind:"tree"},{x:428,y:646,r:30,kind:"rock"},{x:646,y:296,r:24,kind:"tree"},
+ {x:906,y:764,r:32,kind:"rock"},{x:1126,y:238,r:25,kind:"tree"},{x:1306,y:566,r:29,kind:"rock"},
+ {x:1484,y:318,r:24,kind:"tree"},{x:566,y:826,r:27,kind:"rock"},{x:1246,y:842,r:25,kind:"tree"},
+ {x:296,y:486,r:23,kind:"rock"},{x:1010,y:452,r:22,kind:"tree"},{x:1450,y:760,r:26,kind:"rock"}];
 
 class AshenDepths extends Phaser.Scene{
  hero!:Phaser.GameObjects.Sprite;
  heroShadow!:Phaser.GameObjects.Ellipse;
  heroLight!:Phaser.GameObjects.Image;
- heroX=MAP*TW/2;heroY=MAP*TH;hp=180;cp=35;form:"sage"|"wolf"="sage";
- mobs:Mob[]=[];drops:Drop[]=[];target:Mob|null=null;moveTo:{x:number;y:number}|null=null;inDungeon=false;dungeonFloor=1;portalX=MAP*TW/2;portalY=MAP*TH+108;
+ heroX=WILDS_SPAWN.x;heroY=WILDS_SPAWN.y;hp=180;cp=35;form:"sage"|"wolf"="sage";
+ facing=1;lungeX=0;lungeY=0;
+ mobs:Mob[]=[];drops:Drop[]=[];bolts:Bolt[]=[];
+ target:Mob|null=null;moveTo:{x:number;y:number}|null=null;
+ inDungeon=false;dungeonFloor=1;
  keys!:Record<string,Phaser.Input.Keyboard.Key>;cursors!:Phaser.Types.Input.Keyboard.CursorKeys;
- lastAttack=0;lastPulse=0;pendingSkill=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;attackFlash=0;
+ lastAttack=0;lastPulse=0;damageBonus=0;maxHp=180;armor=0;skillLevels:Record<string,number>={};
+ damageMultiplier=1;damageReduction=0;emit:(e:GameEvent)=>void;
+ dmgPool:Phaser.GameObjects.Text[]=[];dmgIdx=0;
  constructor(emit:(e:GameEvent)=>void,form:"sage"|"wolf",stats:{damage:number;maxHp:number;armor:number},skills:Record<string,number>){super("AshenDepths");this.emit=emit;this.form=form;this.damageBonus=stats.damage;this.maxHp=stats.maxHp;this.armor=stats.armor;this.skillLevels=skills;this.hp=stats.maxHp;}
- init(data?:{dungeon?:boolean;floor?:number}){this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;this.mobs=[];this.drops=[];this.target=null;this.moveTo=null;this.heroX=MAP*TW/2;this.heroY=MAP*TW;this.hp=Math.min(this.hp,this.maxHp);}
+ init(data?:{dungeon?:boolean;floor?:number}){
+  this.inDungeon=!!data?.dungeon;this.dungeonFloor=data?.floor||1;
+  this.mobs=[];this.drops=[];this.bolts=[];this.target=null;this.moveTo=null;
+  const s=this.inDungeon?DUNGEON_SPAWN:WILDS_SPAWN;this.heroX=s.x;this.heroY=s.y;
+  this.hp=Math.min(this.hp,this.maxHp);this.damageMultiplier=1;this.damageReduction=0;
+ }
  preload(){
   this.load.spritesheet(HERO_ATLAS.key,HERO_ATLAS.url,{frameWidth:HERO_ATLAS.frameWidth,frameHeight:HERO_ATLAS.frameHeight});
   for(const sheet of Object.values(HERO_SHEETS))this.load.spritesheet(sheet.key,sheet.url,{frameWidth:sheet.frameWidth,frameHeight:sheet.frameHeight});
@@ -54,30 +89,85 @@ class AshenDepths extends Phaser.Scene{
    }
   }
   this.cameras.main.setBackgroundColor("#090d0b");
-  this.drawWorld();
-  // The painted environment already contains its architecture, ruins and foliage.
-  // Do not overlay the old flat geometric props on top of the artwork.
+  if(this.inDungeon)this.drawDungeon();else this.drawWilds();
   this.drawPortal();
+  this.heroShadow=this.add.ellipse(this.heroX,this.heroY+8,36,13,0x000000,.5);
   this.hero=this.makeHero();this.add.existing(this.hero);
-  this.heroShadow=this.add.ellipse(0,0,34,13,0x000000,.5);this.heroShadow.setDepth(2);
-  this.hero.setDepth(20);
   this.spawnMobs();
   this.addAtmosphere();
-  this.cameras.main.setBounds(0,0,1664,960);
-  this.cameras.main.startFollow(this.hero,true,.09,.09);this.cameras.main.setZoom(.72);
+  for(let i=0;i<24;i++){const t=this.add.text(0,0,"",{fontFamily:"Georgia",fontSize:"15px",color:"#f3d9a4",stroke:"#0a0503",strokeThickness:4}).setOrigin(.5).setDepth(95000).setVisible(false);this.dmgPool.push(t);}
+  const cam=this.cameras.main;
+  cam.setBounds(0,0,WORLD_W,WORLD_H);
+  cam.setZoom(1.12);cam.setLerp(.12,.12);cam.setDeadzone(70,46);cam.roundPixels=true;
+  cam.startFollow(this.hero,true);
+  cam.centerOn(this.heroX,this.heroY);
   this.cursors=this.input.keyboard!.createCursorKeys();
   this.keys=this.input.keyboard!.addKeys({w:Phaser.Input.Keyboard.KeyCodes.W,a:Phaser.Input.Keyboard.KeyCodes.A,s:Phaser.Input.Keyboard.KeyCodes.S,d:Phaser.Input.Keyboard.KeyCodes.D,space:Phaser.Input.Keyboard.KeyCodes.SPACE,q:Phaser.Input.Keyboard.KeyCodes.Q,e:Phaser.Input.Keyboard.KeyCodes.E,r:Phaser.Input.Keyboard.KeyCodes.R,f:Phaser.Input.Keyboard.KeyCodes.F}) as Record<string,Phaser.Input.Keyboard.Key>;
   this.input.on("pointerdown",(p:Phaser.Input.Pointer)=>{
    const wp=this.cameras.main.getWorldPoint(p.x,p.y);
-   const candidates=this.mobs.filter(m=>!m.dead).map(m=>({m,p:project(m.x,m.y)})).sort((a,b)=>Phaser.Math.Distance.Between(wp.x,wp.y,a.p.x,a.p.y)-Phaser.Math.Distance.Between(wp.x,wp.y,b.p.x,b.p.y));
-   const nearest=candidates[0];
-   if(nearest&&Phaser.Math.Distance.Between(wp.x,wp.y,nearest.p.x,nearest.p.y)<48){this.target=nearest.m;this.moveTo={x:nearest.m.x,y:nearest.m.y};if(Phaser.Math.Distance.Between(this.heroX,this.heroY,nearest.m.x,nearest.m.y)<105)this.attack();}
-   else{this.target=null;this.moveTo=unproject(wp.x,wp.y);this.moveTo.x=Phaser.Math.Clamp(this.moveTo.x,40,(MAP-1)*TW);this.moveTo.y=Phaser.Math.Clamp(this.moveTo.y,40,(MAP-1)*TW);}
+   let best:Mob|null=null,bestD=64;
+   for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(wp.x,wp.y,m.x,m.y-26);if(d<bestD){bestD=d;best=m;}}
+   if(best){this.target=best;this.moveTo=null;}
+   else{
+    this.target=null;
+    const tx=Phaser.Math.Clamp(wp.x,26,WORLD_W-26),ty=Phaser.Math.Clamp(wp.y,26,WORLD_H-26);
+    this.moveTo={x:tx,y:ty};
+    const ripple=this.add.circle(tx,ty,5,0xc59b62,.0).setStrokeStyle(2,0xd8bc84,.9).setDepth(3);
+    this.tweens.add({targets:ripple,scale:2.6,alpha:0,duration:300,onComplete:()=>ripple.destroy()});
+   }
   });
-  const handler=()=>this.attack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");const potionHandler=(event:Event)=>this.drinkPotion((event as CustomEvent<{kind:"health"|"mana"}>).detail?.kind||"health");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);window.addEventListener("dread-potion",potionHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);window.removeEventListener("dread-potion",potionHandler);});
+  const handler=()=>this.basicAttack();const skillHandler=(event:Event)=>this.castSkill((event as CustomEvent<{id:string}>).detail?.id||"");const potionHandler=(event:Event)=>this.drinkPotion((event as CustomEvent<{kind:"health"|"mana"}>).detail?.kind||"health");window.addEventListener("dread-attack",handler);window.addEventListener("dread-skill",skillHandler);window.addEventListener("dread-potion",potionHandler);this.events.once("shutdown",()=>{window.removeEventListener("dread-attack",handler);window.removeEventListener("dread-skill",skillHandler);window.removeEventListener("dread-potion",potionHandler);});
   this.events.on("form-change",(f:"sage"|"wolf")=>{if(f!==this.form){this.form=f;this.rebuildHero();this.emit({type:"player",hp:this.hp,cp:this.cp});}});
   this.events.on("stats-change",(v:{damage:number;maxHp:number;armor:number;skills:Record<string,number>})=>{this.damageBonus=v.damage;this.maxHp=v.maxHp;this.armor=v.armor;this.skillLevels=v.skills;this.hp=Math.min(this.hp,this.maxHp);this.emit({type:"player",hp:this.hp,cp:this.cp});});
-  this.emit({type:"log",text:"A hamuösvény mélyén ellenségek vadásznak rád. Kattints egy célpontra."});
+  this.emit({type:"player",hp:this.hp,cp:this.cp});
+  this.emit({type:"log",text:this.inDungeon?"A Hollow Crypt mélye sötét és csendes. A király a szentélyben vár.":"Kattints a mozgáshoz, kattints ellenfélre a támadáshoz."});
+ }
+ /* ------------------------------------------------------------------ world */
+ drawWilds(){
+  const textureKey=this.textures.exists(WORLD_ASSETS.painted.key)?WORLD_ASSETS.painted.key:WORLD_ASSETS.scene.key;
+  this.add.image(WORLD_W/2,WORLD_H/2,textureKey).setDisplaySize(WORLD_W,WORLD_H).setDepth(0);
+  // Drawn props sit exactly on their colliders, so what blocks you is what you see.
+  for(const prop of WILDS_PROPS){
+   const c=this.add.container(prop.x,prop.y);c.setDepth(prop.y+6);
+   c.add(this.add.ellipse(0,6,prop.r*2.1,prop.r*.8,0x020403,.55));
+   const g=this.add.graphics();c.add(g);
+   if(prop.kind==="tree"){
+    g.fillStyle(0x2e2820,1);g.fillTriangle(-6,4,-2,-52,5,4);
+    g.lineStyle(6,0x27231c,1);g.lineBetween(-1,-38,-26,-66);g.lineBetween(0,-44,24,-72);g.lineBetween(-1,-50,-8,-84);
+    g.lineStyle(2,0x5d4c34,.8);g.lineBetween(-22,-60,-38,-74);g.lineBetween(20,-66,34,-82);
+    g.fillStyle(0x232b21,.92);g.fillEllipse(-16,-72,44,20);g.fillEllipse(14,-80,50,22);g.fillEllipse(0,-94,38,17);
+    g.fillStyle(0x39402f,.8);g.fillEllipse(-4,-84,30,13);
+   }else{
+    g.fillStyle(0x3a3a34,1);g.fillEllipse(0,-8,prop.r*2,prop.r*1.15);
+    g.fillStyle(0x4b4a41,1);g.fillEllipse(-prop.r*.3,-16,prop.r*1.3,prop.r*.8);
+    g.fillStyle(0x5d594c,.85);g.fillEllipse(-prop.r*.45,-20,prop.r*.7,prop.r*.42);
+    g.fillStyle(0x2c2c27,1);g.fillEllipse(prop.r*.55,0,prop.r*.9,prop.r*.55);
+   }
+  }
+ }
+ drawDungeon(){
+  this.add.rectangle(WORLD_W/2,WORLD_H/2,WORLD_W,WORLD_H,0x060807).setDepth(0);
+  const g=this.add.graphics().setDepth(1);
+  for(const r of DUNGEON_ROOMS){
+   for(let ty=r.y;ty<r.y+r.h;ty+=48)for(let tx=r.x;tx<r.x+r.w;tx+=48){
+    const w=Math.min(48,r.x+r.w-tx),h=Math.min(48,r.y+r.h-ty),shade=((tx/48|0)+(ty/48|0))%2;
+    g.fillStyle(shade?0x35332d:0x2e2d28,1);g.fillRect(tx,ty,w,h);
+    if(((tx*7+ty*13)%11)===0){g.fillStyle(0x191c1b,.5);g.fillCircle(tx+w/2,ty+h/2,3);}
+   }
+   g.lineStyle(10,0x141311,1);g.strokeRect(r.x,r.y,r.w,r.h);
+   g.lineStyle(2,0x77694e,.75);g.strokeRect(r.x+5,r.y+5,r.w-10,r.h-10);
+  }
+  for(const p of DUNGEON_PILLARS){
+   const c=this.add.container(p.x,p.y);c.setDepth(p.y+5);
+   c.add([this.add.ellipse(0,6,40,14,0x050707,.65),this.add.rectangle(0,-26,25,52,0x514b3e).setStrokeStyle(2,0x201f1b),this.add.rectangle(0,-55,33,9,0x72654e).setStrokeStyle(2,0x28251f),this.add.ellipse(0,-58,19,6,0xb29b70,.16)]);
+  }
+  const title=this.add.text(WORLD_W/2,26,"THE HOLLOW CRYPT · FLOOR "+this.dungeonFloor,{fontFamily:"Georgia",fontSize:"16px",color:"#c8ad7b",stroke:"#090b0a",strokeThickness:5}).setOrigin(.5);title.setDepth(10000);
+ }
+ drawPortal(){
+  const pos=this.inDungeon?DUNGEON_PORTAL:WILDS_PORTAL,portal=this.add.container(pos.x,pos.y);
+  portal.add([this.add.ellipse(0,7,74,26,0x000000,.65),this.add.ellipse(0,-7,44,18,0x34251f,.95).setStrokeStyle(4,0x92704c),this.add.ellipse(0,-14,32,13,0x7e3f61,.55).setStrokeStyle(3,0xc17a8c,.9),this.add.ellipse(0,-15,20,8,0xb56d88,.25)]);
+  portal.setDepth(pos.y+8);this.tweens.add({targets:portal,alpha:{from:.82,to:1},yoyo:true,repeat:-1,duration:1100});
+  this.add.text(pos.x,pos.y-56,this.inDungeon?"EXIT TO THE WILDS":"ENTER THE HOLLOW CRYPT",{fontFamily:"Georgia",fontSize:"10px",color:"#d5b987",stroke:"#080b09",strokeThickness:4}).setOrigin(.5).setDepth(pos.y+20);
  }
  /** Dark, foggy Diablo-style mood: vignette, drifting fog and a warm light that follows the hero. */
  addAtmosphere(){
@@ -88,174 +178,304 @@ class AshenDepths extends Phaser.Scene{
    const fog=this.add.image(Phaser.Math.Between(120,1550),Phaser.Math.Between(160,820),"d2-fog").setScale(Phaser.Math.FloatBetween(2.6,4.6)).setAlpha(.11).setTint(0x9aa59c).setDepth(90000);
    this.tweens.add({targets:fog,x:fog.x+Phaser.Math.Between(-160,160),alpha:{from:.06,to:.15},yoyo:true,repeat:-1,duration:Phaser.Math.Between(12000,22000),ease:"Sine.easeInOut"});
   }
-  this.heroLight=this.add.image(0,0,"d2-light").setBlendMode(Phaser.BlendModes.ADD).setAlpha(.32).setScale(2.3).setDepth(99990);
+  this.heroLight=this.add.image(this.heroX,this.heroY-26,"d2-light").setBlendMode(Phaser.BlendModes.ADD).setAlpha(.32).setScale(2.3).setDepth(99990);
   this.tweens.add({targets:this.heroLight,alpha:{from:.24,to:.38},yoyo:true,repeat:-1,duration:520,ease:"Sine.easeInOut"});
-  this.add.image(480,300,"d2-vignette").setScrollFactor(0).setDisplaySize(1240,700).setDepth(99999);
+  this.add.image(480,270,"d2-vignette").setScrollFactor(0).setDisplaySize(1120,640).setDepth(99999);
  }
- drawWorld(){
-  if(this.inDungeon){this.drawDungeon();return;}
-  // Prefer the full-resolution painted environment. The legacy scene.svg embeds a
-  // 480x277 JPEG and becomes visibly blurred when stretched across the game world.
-  const textureKey=this.textures.exists(WORLD_ASSETS.painted.key)?WORLD_ASSETS.painted.key:WORLD_ASSETS.scene.key;
-  this.add.image(832,480,textureKey).setDisplaySize(1664,960).setDepth(0);
+ /* -------------------------------------------------------------- collision */
+ obstacles():Obstacle[]{return this.inDungeon?DUNGEON_PILLARS:WILDS_PROPS;}
+ walkable(x:number,y:number,radius:number){
+  if(x<radius||y<radius||x>WORLD_W-radius||y>WORLD_H-radius)return false;
+  if(!this.inDungeon)return true;
+  return DUNGEON_ROOMS.some(rm=>x>rm.x+radius*.4&&x<rm.x+rm.w-radius*.4&&y>rm.y+radius*.4&&y<rm.y+rm.h-radius*.4);
  }
- drawWorldProps(){
-  // Layered props add depth and readable silhouettes over the painted ground.
-  const tree=(gx:number,gy:number,variant:number)=>{
-   const p=project(gx*TW,gy*TW),c=this.add.container(p.x,p.y);
-   c.add(this.add.ellipse(0,7,82,27,0x030605,.62));
-   const trunk=this.add.graphics();trunk.fillStyle(0x302a22,1);trunk.fillPoints([{x:-7,y:0},{x:-11,y:-45},{x:-5,y:-88},{x:7,y:-91},{x:10,y:-45},{x:5,y:1}],true);trunk.lineStyle(3,0x62503a,.65);trunk.strokePoints([{x:-5,y:-8},{x:-7,y:-43},{x:-2,y:-82},{x:4,y:-91}],false);c.add(trunk);
-   const branches=this.add.graphics();branches.lineStyle(9,0x292720,1);branches.lineBetween(-3,-62,-36,-102);branches.lineBetween(1,-69,35,-112);branches.lineBetween(-2,-83,-20,-126);branches.lineStyle(3,0x746047,.7);branches.lineBetween(-30,-97,-51,-117);branches.lineBetween(29,-103,48,-127);branches.lineBetween(-17,-117,-10,-140);c.add(branches);
-   const leaves=this.add.graphics();const colors=[0x34392d,0x454334,0x292f28,0x514333];for(let i=0;i<13;i++){const a=i*2.399+variant,b=18+(i%4)*8;leaves.fillStyle(colors[(i+variant)%colors.length],.92);leaves.fillEllipse(Math.cos(a)*b, -105+Math.sin(a)*b*.58, 24+(i%3)*8, 12+(i%2)*6);leaves.lineStyle(1,0x786044,.25);leaves.strokeEllipse(Math.cos(a)*b,-105+Math.sin(a)*b*.58,24+(i%3)*8,12+(i%2)*6);}c.add(leaves);c.setDepth(p.y+12);
-  };
-  const torch=(gx:number,gy:number)=>{
-   const p=project(gx*TW,gy*TW),c=this.add.container(p.x,p.y);
-   c.add(this.add.ellipse(0,5,34,12,0x020403,.6));
-   c.add(this.add.rectangle(0,-17,5,34,0x4a3825).setStrokeStyle(1,0x8a6b43));
-   c.add(this.add.rectangle(0,-34,13,5,0x766043));
-   const glow=this.add.circle(0,-42,31,0xe58a3d,.12);c.add(glow);
-   const flame=this.add.triangle(0,-43,0,-18,11,8,-11,8,0xe7a34e,.9);c.add(flame);
-   const core=this.add.triangle(0,-40,0,-10,5,5,-5,5,0xffdca0,.95);c.add(core);c.setDepth(p.y+8);
-   this.tweens.add({targets:flame,scaleX:{from:.75,to:1.18},scaleY:{from:.85,to:1.25},angle:{from:-5,to:5},yoyo:true,repeat:-1,duration:130+Math.random()*90});
-   this.tweens.add({targets:glow,alpha:{from:.07,to:.18},scale:{from:.8,to:1.25},yoyo:true,repeat:-1,duration:780+Math.random()*350});
-  };
-  const ruin=(gx:number,gy:number,broken:boolean)=>{
-   const p=project(gx*TW,gy*TW),c=this.add.container(p.x,p.y);
-   c.add(this.add.ellipse(0,8,90,25,0x020403,.58));
-   c.add(this.add.rectangle(-18,-18,31,48,0x34332c).setStrokeStyle(3,0x655a45));
-   c.add(this.add.rectangle(18,-12,28,58,0x3c3930).setStrokeStyle(3,0x746448));
-   c.add(this.add.rectangle(0,-47,76,13,0x514a3b).setStrokeStyle(3,0x8b7654));
-   if(broken){c.add(this.add.triangle(30,-58,0,-12,18,0,-18,0,0x292c27));c.add(this.add.rectangle(-35,-5,23,10,0x5d5140).setAngle(-18));}
-   for(let i=0;i<7;i++){const x=-37+(i*13)%76,y=4+(i*7)%17;c.add(this.add.ellipse(x,y,8+(i%3)*4,4,0x615744,.75).setAngle(i*17));}
-   c.setDepth(p.y+6);
-  };
-  [[2,5,0],[6,2,1],[22,4,2],[24,14,1],[3,21,2],[20,22,0],[11,2,1],[1,14,0],[24,7,2]].forEach(v=>tree(v[0],v[1],v[2]));
-  [[4,7],[18,4],[22,18],[7,20],[14,3],[2,17],[24,10]].forEach(v=>torch(v[0],v[1]));
-  for(const [x,y,broken] of [[7,5,true],[21,8,false],[4,18,true],[17,21,false],[10,3,true]] as [number,number,boolean][])ruin(x,y,broken);
-  // Scattered stones, bones and dead grass break up the ground's repetition.
-  for(let i=0;i<95;i++){
-   const gx=2+((i*37)%22),gy=2+((i*19+7)%22),p=project(gx*TW,gy*TW),size=3+(i%5)*1.7;
-   if(i%3===0){const stone=this.add.ellipse(p.x,p.y,size*2,size, i%2?0x4a493f:0x343a34,.8).setAngle((i*31)%180);stone.setDepth(p.y+2);}
-   else if(i%3===1){const grass=this.add.graphics();grass.lineStyle(2,i%2?0x55533c:0x3f4a38,.7);grass.lineBetween(p.x,p.y,p.x-4,p.y-8);grass.lineBetween(p.x,p.y,p.x+3,p.y-11);grass.lineBetween(p.x,p.y,p.x+8,p.y-6);grass.setDepth(p.y+1);}
-   else{const bone=this.add.graphics();bone.lineStyle(2,0x8a8068,.6);bone.lineBetween(p.x-5,p.y-2,p.x+5,p.y+2);bone.fillStyle(0x9a8d70,.65);bone.fillCircle(p.x-5,p.y-2,2);bone.fillCircle(p.x+5,p.y+2,2);bone.setDepth(p.y+1);}
-  }
+ /** Axis-separated movement with obstacle push-out; returns true if any movement happened. */
+ slide(e:{x:number;y:number},dx:number,dy:number,radius:number){
+  let moved=false;
+  if(dx!==0){const nx=e.x+dx;if(this.walkable(nx,e.y,radius)&&!this.hitsObstacle(nx,e.y,radius)){e.x=nx;moved=true;}}
+  if(dy!==0){const ny=e.y+dy;if(this.walkable(e.x,ny,radius)&&!this.hitsObstacle(e.x,ny,radius)){e.y=ny;moved=true;}}
+  return moved;
  }
- drawDungeon(){
-  const g=this.add.graphics();
-  const inside=(x:number,y:number)=>((x>=3&&x<=9&&y>=11&&y<=17)||(x>=8&&x<=18&&y>=8&&y<=18)||(x>=16&&x<=23&&y>=3&&y<=10)||(x>=10&&x<=16&&y>=2&&y<=9)||(x>=18&&x<=23&&y>=8&&y<=13));
-  for(let y=0;y<MAP;y++)for(let x=0;x<MAP;x++){
-   const p=project(x*TW,y*TW);
-   if(inside(x,y)){
-    const shade=(x*11+y*7)%5,tones=[0x34342f,0x3b3932,0x302f2b,0x403b32,0x363832];
-    g.fillStyle(tones[shade],1);g.fillPoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);
-    g.lineStyle(1,0x7d725b,.2);g.strokePoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);
-    if((x*13+y*5)%9===0){g.fillStyle(0x171b1b,.55);g.fillCircle(p.x+4,p.y-2,3);}
-    if(!inside(x,y-1)||!inside(x+1,y)){g.fillStyle(0x171b1a,.9);g.fillPoints([{x:p.x-TW/2,y:p.y-2},{x:p.x,y:p.y+TH/2-2},{x:p.x,y:p.y+TH/2+13},{x:p.x-TW/2,y:p.y+13}],true);}
-   }else if((x+y)%2===0){g.fillStyle(0x090d0d,.55);g.fillPoints([{x:p.x,y:p.y-TH/2},{x:p.x+TW/2,y:p.y},{x:p.x,y:p.y+TH/2},{x:p.x-TW/2,y:p.y}],true);}
-  }
-  for(const [x,y] of [[5,13],[20,6],[13,4],[20,11],[8,16]]){const p=project(x*TW,y*TW);const pillar=this.add.container(p.x,p.y);pillar.add([this.add.ellipse(0,6,35,13,0x050707,.6),this.add.rectangle(0,-24,23,48,0x514b3e).setStrokeStyle(2,0x201f1b),this.add.rectangle(0,-50,31,9,0x72654e).setStrokeStyle(2,0x28251f),this.add.ellipse(0,-53,18,6,0xb29b70,.15)]);pillar.setDepth(p.y+5);}
-  const title=this.add.text(OX,35,"THE HOLLOW CRYPT · FLOOR "+this.dungeonFloor,{fontFamily:"Georgia",fontSize:"15px",color:"#c8ad7b",stroke:"#090b0a",strokeThickness:5}).setOrigin(.5);title.setDepth(10000);
+ hitsObstacle(x:number,y:number,radius:number){
+  for(const o of this.obstacles()){const rr=o.r+radius;const dx=x-o.x,dy=y-o.y;if(dx*dx+dy*dy<rr*rr)return true;}
+  return false;
  }
- drawPortal(){
-  const p=project(this.portalX,this.portalY),portal=this.add.container(p.x,p.y);
-  portal.add([this.add.ellipse(0,7,72,25,0x000000,.65),this.add.ellipse(0,-7,43,17,0x34251f,.95).setStrokeStyle(4,0x92704c),this.add.ellipse(0,-14,31,12,0x7e3f61,.55).setStrokeStyle(3,0xc17a8c,.9),this.add.ellipse(0,-15,19,7,0xb56d88,.25)]);
-  portal.setDepth(p.y+8);this.tweens.add({targets:portal,alpha:{from:.82,to:1},yoyo:true,repeat:-1,duration:1100});
-  this.add.text(p.x,p.y-58,this.inDungeon?"EXIT TO THE WILDS":"ENTER THE HOLLOW CRYPT",{fontFamily:"Georgia",fontSize:"10px",color:"#d5b987",stroke:"#080b09",strokeThickness:4}).setOrigin(.5).setDepth(p.y+20);
+ /** Hero movement goes through slide() via an {x,y} proxy written back to heroX/heroY. */
+ slideHero(dx:number,dy:number){
+  const p={x:this.heroX,y:this.heroY};
+  const moved=this.slide(p,dx,dy,HERO_RADIUS);
+  this.heroX=p.x;this.heroY=p.y;
+  return moved;
  }
- isDungeonWalkable(x:number,y:number){if(!this.inDungeon)return true;const tx=Math.floor(x/TW),ty=Math.floor(y/TW);return (tx>=3&&tx<=9&&ty>=11&&ty<=17)||(tx>=8&&tx<=18&&ty>=8&&ty<=18)||(tx>=16&&tx<=23&&ty>=3&&ty<=10)||(tx>=10&&tx<=16&&ty>=2&&ty<=9)||(tx>=18&&tx<=23&&ty>=8&&ty<=13);}
+ /* ------------------------------------------------------------------ hero */
  makeHero(){
   const sheet=HERO_SHEETS[this.form],has=this.textures.exists(sheet.key);
-  const hero=has?this.add.sprite(0,0,sheet.key,0).setOrigin(.5,sheet.originY).setScale(sheet.scale):this.add.sprite(0,0,"hero-rogue",0).setOrigin(.5,.94).setScale(1.22);
+  const hero=has?this.add.sprite(this.heroX,this.heroY,sheet.key,0).setOrigin(.5,sheet.originY).setScale(sheet.scale):this.add.sprite(this.heroX,this.heroY,"hero-rogue",0).setOrigin(.5,.94).setScale(1.22);
   hero.play(this.a("idle"));
   if(this.form==="wolf")hero.setTint(0xc58b86);
+  hero.setDepth(this.heroY+20);
   return hero;
  }
- rebuildHero(){const p=project(this.heroX,this.heroY);this.hero.destroy();this.hero=this.makeHero();this.add.existing(this.hero);this.hero.setPosition(p.x,p.y);this.hero.setDepth(p.y+20);this.cameras.main.startFollow(this.hero,true,.09,.09);}
- spawnMobs(){
-  const defs=[{name:"Rotfang",kind:0,hp:72,speed:64,damage:7},{name:"Mire Stalker",kind:1,hp:92,speed:53,damage:9},{name:"Ash Brute",kind:2,hp:170,speed:35,damage:15},{name:"Grave Warden",kind:3,hp:245,speed:42,damage:18}];
-  const rooms=[[5,14],[8,12],[11,14],[15,12],[18,8],[20,6],[13,5],[20,11],[16,16],[9,16],[5,12],[11,9],[17,9],[19,12],[14,17],[8,9],[12,7]];
-  const count=this.inDungeon?17:12;
-  for(let i=0;i<count;i++){const d=defs[i%4],pos=this.inDungeon?rooms[i]:[Phaser.Math.Between(3,MAP-3),Phaser.Math.Between(3,MAP-3)],x=pos[0]*TW,y=pos[1]*TW;this.makeMob(d.name,d.kind,Math.floor(d.hp*(1+(this.dungeonFloor-1)*.35)),d.speed,d.damage+this.dungeonFloor*2,x,y);}
-  if(this.inDungeon)this.makeMob("THE HOLLOW KING",3,920*this.dungeonFloor,34,29*this.dungeonFloor,13*TW,4*TW);
- }
- makeMob(name:string,kind:number,hp:number,speed:number,damage:number,x:number,y:number){
-  const p=project(x,y),shadow=this.add.ellipse(p.x,p.y+5,name==="THE HOLLOW KING"?70:42,name==="THE HOLLOW KING"?23:14,0x020403,.62).setDepth(p.y+1),ring=this.add.ellipse(p.x,p.y+4,52,18,0x000000,0).setStrokeStyle(2,0xc59b62,.0),sprite=this.add.sprite(p.x,p.y,"enemy-sheet",kind*4).setOrigin(.5,.92).setScale(name==="THE HOLLOW KING"?1.65:kind===2?1.28:1.16);
-  sprite.play("enemy-idle-"+kind);
-  if(name==="THE HOLLOW KING")sprite.setTint(0xd4a08b);
-  const label=this.add.text(p.x,p.y-(name==="THE HOLLOW KING"?112:70),name,{fontFamily:"Georgia",fontSize:"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
-  const bar=this.add.graphics();this.mobs.push({body:sprite,shadow,ring,bar,label,x,y,hp,maxHp:hp,name,speed,damage,last:0,dead:false,kind});this.drawMobBar(this.mobs[this.mobs.length-1]);sprite.setDepth(p.y+10);
- }
- drawMobBar(m:Mob){const p=project(m.x,m.y);m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);const width=m.name==="THE HOLLOW KING"?72:38,barY=m.name==="THE HOLLOW KING"?p.y-104:p.y-65;m.bar.fillRect(p.x-width/2,barY,width,5);m.bar.fillStyle(m.name==="THE HOLLOW KING"?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);m.bar.fillRect(p.x-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);m.label.setPosition(p.x,p.y-(m.name==="THE HOLLOW KING"?124:82));m.shadow.setPosition(p.x,p.y+5).setDepth(p.y+1);m.ring.setPosition(p.x,p.y+4).setDepth(p.y+2);m.bar.setDepth(p.y+15);m.label.setDepth(p.y+16);}
+ rebuildHero(){this.hero.destroy();this.hero=this.makeHero();this.cameras.main.startFollow(this.hero,true);}
+ heroSpeed(){return this.form==="wolf"?248:218;}
+ attackRange(){return this.form==="wolf"?80:336;}
  drinkPotion(kind:"health"|"mana"){if(kind==="health"){this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.45));this.emit({type:"log",text:"Életerő ital felhasználva."});}else{this.cp=Math.min(100,this.cp+45);this.emit({type:"log",text:"Töltet ital felhasználva."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}
- castSkill(id:string){
-  if(id==="emberbolt"){if(this.cp<8){this.emit({type:"log",text:"Nincs elég CP a Lángszilánkhoz."});return;}this.cp-=8;this.emit({type:"player",hp:this.hp,cp:this.cp});this.attack(0);}
-  else if(id==="frostnova")this.attack(1);
-  else if(id==="soulrend")this.attack(2);
-  else if(id==="cleave")this.attack(3);
-  else if(id==="bloodhowl"||id==="ironhide"){const cost=id==="bloodhowl"?18:14;if(this.cp<cost){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}this.cp-=cost;if(id==="bloodhowl"){this.damageMultiplier=1.65;this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.22));this.time.delayedCall(8000,()=>this.damageMultiplier=1);this.emit({type:"log",text:"Vérüvöltés! Megnövekedett sebzés és életerő."});}else{this.damageReduction=.55;this.time.delayedCall(8000,()=>this.damageReduction=0);this.emit({type:"log",text:"Vasbőr! Csökkentett beérkező sebzés."});}this.emit({type:"player",hp:this.hp,cp:this.cp});}
+ /* ------------------------------------------------------------------ mobs */
+ spawnMobs(){
+  const defs=[{name:"Rotfang",kind:0,hp:72,speed:66,damage:7},{name:"Mire Stalker",kind:1,hp:92,speed:56,damage:9},{name:"Ash Brute",kind:2,hp:170,speed:38,damage:15},{name:"Grave Warden",kind:3,hp:245,speed:45,damage:18}];
+  const dungeonSpots=[[300,640],[480,790],[760,700],[900,560],[1060,760],[950,460],[900,300],[1040,220],[760,640],[1120,500],[420,700],[820,830]];
+  const count=this.inDungeon?12:13;
+  for(let i=0;i<count;i++){
+   const d=defs[i%4];let x=0,y=0;
+   if(this.inDungeon){x=dungeonSpots[i][0];y=dungeonSpots[i][1];}
+   else{for(let tries=0;tries<24;tries++){x=Phaser.Math.Between(90,WORLD_W-90);y=Phaser.Math.Between(90,WORLD_H-90);if(Phaser.Math.Distance.Between(x,y,WILDS_SPAWN.x,WILDS_SPAWN.y)>260&&!this.hitsObstacle(x,y,44))break;}}
+   this.makeMob(d.name,d.kind,Math.floor(d.hp*(1+(this.dungeonFloor-1)*.35)),d.speed,d.damage+(this.inDungeon?this.dungeonFloor*2:0),x,y,false);
+  }
+  if(this.inDungeon)this.makeMob("THE HOLLOW KING",3,920*this.dungeonFloor,36,29*this.dungeonFloor,970,218,true);
  }
- attack(skill=0){
-  const now=this.time.now;if(now-this.lastAttack<360)return;this.lastAttack=now;this.hero.play(this.a("attack"),true);
-  const alive=this.mobs.filter(m=>!m.dead);const m=this.target&&!this.target.dead?this.target:alive.sort((a,b)=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)-Phaser.Math.Distance.Between(this.heroX,this.heroY,b.x,b.y))[0];
+ makeMob(name:string,kind:number,hp:number,speed:number,damage:number,x:number,y:number,boss:boolean){
+  const root=this.add.container(x,y);root.setDepth(y+10);
+  const shadow=this.add.ellipse(0,5,boss?74:44,boss?24:14,0x020403,.62);
+  const ring=this.add.ellipse(0,4,boss?64:52,boss?22:18,0x000000,0).setStrokeStyle(2,0xc59b62,0);
+  const body=this.add.sprite(0,0,"enemy-sheet",kind*4).setOrigin(.5,.92).setScale(boss?1.65:kind===2?1.28:1.16);
+  body.play("enemy-idle-"+kind);
+  if(boss)body.setTint(0xd4a08b);
+  const labelY=boss?-118:-76;
+  const label=this.add.text(0,labelY,name,{fontFamily:"Georgia",fontSize:boss?"14px":"11px",color:kind===3?"#d69a80":"#c5c0aa",stroke:"#080b09",strokeThickness:4}).setOrigin(.5);
+  const bar=this.add.graphics();
+  root.add([shadow,ring,body,label,bar]);
+  const m:Mob={root,body,bar,label,x,y,hx:x,hy:y,hp,maxHp:hp,name,speed,damage,kind,boss,dead:false,lastAttack:0,kx:0,ky:0,wanderAt:0,wx:x,wy:y};
+  this.mobs.push(m);this.drawMobBar(m);
+ }
+ drawMobBar(m:Mob){
+  const width=m.boss?76:40,barY=m.boss?-106:-64;
+  m.bar.clear();m.bar.fillStyle(0x0b0d0b,.9);m.bar.fillRect(-width/2,barY,width,5);
+  m.bar.fillStyle(m.boss?0xd64e43:m.kind===3?0xb75a49:0x9a6c54,1);
+  m.bar.fillRect(-width/2,barY,width*Math.max(0,m.hp/m.maxHp),5);
+ }
+ /* ---------------------------------------------------------------- combat */
+ nearestEnemy(maxDist:number,fromX=this.heroX,fromY=this.heroY):Mob|null{
+  let best:Mob|null=null,bestD=maxDist;
+  for(const m of this.mobs){if(m.dead)continue;const d=Phaser.Math.Distance.Between(fromX,fromY,m.x,m.y);if(d<bestD){bestD=d;best=m;}}
+  return best;
+ }
+ basicDamage(){return Math.floor(((this.form==="wolf"?39:27)+this.damageBonus+(this.form==="wolf"?(this.skillLevels.cleave||0)*5:(this.skillLevels.emberbolt||0)*6))*this.damageMultiplier);}
+ basicAttack(){
+  const now=this.time.now;if(now-this.lastAttack<(this.form==="wolf"?330:380))return;
+  const m=(this.target&&!this.target.dead)?this.target:this.nearestEnemy(this.attackRange()+30);
   if(!m){this.emit({type:"log",text:"Nincs célpont a közelben."});return;}
   const dist=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
-  if(skill===1){
-   if(this.cp<20){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}this.cp-=20;
-   const center=project(this.heroX,this.heroY);const ring=this.add.circle(center.x,center.y,12,0x79a9c5,.22).setStrokeStyle(4,0x9ccac8,.8);this.tweens.add({targets:ring,scale:7,alpha:0,duration:420,onComplete:()=>ring.destroy()});
-   alive.filter(a=>Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*2.6).forEach(a=>this.damageMob(a,Math.floor((38+this.skillLevels.frostnova*8)*this.damageMultiplier)));this.emit({type:"log",text:this.form==="wolf"?"Véres körkarmolás!":"Fagyott rúnakitörés!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
-  }
-  if(skill===3){const melee=this.mobs.filter(a=>!a.dead&&Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<TW*1.7);if(!melee.length){this.emit({type:"log",text:"Nincs ellenfél a közelben."});return;}melee.forEach(a=>this.damageMob(a,Math.floor((this.damageBonus+22+this.skillLevels.cleave*7)*this.damageMultiplier)));this.cp=Math.min(100,this.cp+4);this.emit({type:"log",text:"Hasító csapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
-  if(skill===2){if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a rúnacsapáshoz."});return;}if(dist>TW*6){this.moveTo={x:m.x,y:m.y};this.target=m;this.pendingSkill=2;return;}this.cp-=15;this.damageMob(m,Math.floor((54+this.skillLevels.soulrend*10+this.damageBonus)*this.damageMultiplier));this.emit({type:"log",text:"Ősi rúnacsapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;}
-  const range=this.form==="wolf"?TW*1.65:TW*6;
-  if(dist>range){this.target=m;this.moveTo={x:m.x,y:m.y};this.emit({type:"log",text:"Közelebb kell kerülnöd a célponthoz."});return;}
-  const a=project(this.heroX,this.heroY),b=project(m.x,m.y);
-  if(this.form==="sage"){
-   const orb=this.add.circle(a.x,a.y-30,7,0x9bd5c5).setStrokeStyle(2,0xe2e4bb);this.tweens.add({targets:orb,x:b.x,y:b.y-25,scale:.4,duration:180,onComplete:()=>{orb.destroy();const fx=this.add.circle(b.x,b.y-22,25,0x9bd5c5,.5);this.tweens.add({targets:fx,alpha:0,scale:1.8,duration:220,onComplete:()=>fx.destroy()});}});
+  if(dist>this.attackRange()){this.target=m;this.moveTo=null;return;}
+  this.lastAttack=now;this.target=m;
+  this.facing=m.x<this.heroX?-1:1;
+  this.hero.play(this.a("attack"),true);
+  if(this.form==="wolf"){
+   this.lungeX=(m.x-this.heroX)*.14;this.lungeY=(m.y-this.heroY)*.14;
+   const slash=this.add.arc(m.x,m.y-26,30,205,340,false,0xe6d2a0,.8).setStrokeStyle(5,0xd5a47a).setDepth(m.y+30);
+   this.tweens.add({targets:slash,alpha:0,scale:1.5,duration:180,onComplete:()=>slash.destroy()});
+   this.damageMob(m,this.basicDamage(),(m.x-this.heroX)/(dist||1),(m.y-this.heroY)/(dist||1),150);
+   this.cp=Math.min(100,this.cp+5);this.emit({type:"player",hp:this.hp,cp:this.cp});
   }else{
-   const slash=this.add.arc(b.x,b.y-24,28,205,340,false,0xe6d2a0,.8).setStrokeStyle(5,0xd5a47a);this.tweens.add({targets:slash,alpha:0,scale:1.5,duration:180,onComplete:()=>slash.destroy()});
-   this.tweens.add({targets:this.hero,x:a.x+(b.x-a.x)*.12,y:a.y+(b.y-a.y)*.12,duration:80,yoyo:true});
+   this.fireBolt(m,this.basicDamage());
   }
-  this.damageMob(m,Math.floor((this.form==="wolf"?39:27)+this.damageBonus+(this.form==="wolf"?this.skillLevels.cleave*5:this.skillLevels.emberbolt*6))*this.damageMultiplier);this.cp=Math.min(100,this.cp+5);this.emit({type:"player",hp:this.hp,cp:this.cp});
  }
- damageMob(m:Mob,damage:number){if(m.dead)return;m.hp=Math.max(0,m.hp-damage);this.drawMobBar(m);const p=project(m.x,m.y),hit=this.add.circle(p.x,p.y-25,17,0xd69b69,.42);this.tweens.add({targets:hit,alpha:0,scale:1.7,duration:180,onComplete:()=>hit.destroy()});if(m.hp<=0){m.dead=true;m.body.setVisible(false);m.shadow.setVisible(false);m.ring.setVisible(false);m.bar.setVisible(false);m.label.setVisible(false);this.emit({type:"kill",name:m.name});if(m.name==="THE HOLLOW KING"||Math.random()<.78){const d=this.add.container(p.x,p.y);d.add([this.add.ellipse(0,3,24,9,0x000000,.5),this.add.star(0,-5,4,5,11,0x9bc4bc).setStrokeStyle(2,0xe7d19a)]);d.setDepth(p.y+4);this.drops.push({body:d,x:m.x,y:m.y});}if(m.name!=="THE HOLLOW KING")this.time.delayedCall(10000,()=>{m.x=Phaser.Math.Between(3,MAP-3)*TW;m.y=Phaser.Math.Between(3,MAP-3)*TW;m.hp=m.maxHp;m.dead=false;m.body.setVisible(true);m.shadow.setVisible(true);m.ring.setVisible(true);m.bar.setVisible(true);m.label.setVisible(true);const q=project(m.x,m.y);m.body.setPosition(q.x,q.y);this.drawMobBar(m);});}}
+ fireBolt(target:Mob,damage:number){
+  const sx=this.heroX,sy=this.heroY-34,tx=target.x,ty=target.y-26;
+  const d=Math.max(1,Phaser.Math.Distance.Between(sx,sy,tx,ty)),speed=640;
+  const dot=this.add.circle(sx,sy,7,0x9bd5c5).setStrokeStyle(2,0xe2e4bb).setDepth(94000);
+  this.bolts.push({dot,target,x:sx,y:sy,vx:(tx-sx)/d*speed,vy:(ty-sy)/d*speed,damage,life:.9});
+ }
+ castSkill(id:string){
+  if(id==="emberbolt"){
+   if(this.cp<8){this.emit({type:"log",text:"Nincs elég CP a Lángszilánkhoz."});return;}
+   const m=(this.target&&!this.target.dead)?this.target:this.nearestEnemy(430);
+   if(!m){this.emit({type:"log",text:"Nincs célpont a Lángszilánkhoz."});return;}
+   this.cp-=8;this.hero.play(this.a("attack"),true);this.facing=m.x<this.heroX?-1:1;
+   this.fireBolt(m,Math.floor(((27+this.damageBonus+(this.skillLevels.emberbolt||0)*9))*this.damageMultiplier*1.35));
+   this.emit({type:"player",hp:this.hp,cp:this.cp});return;
+  }
+  if(id==="frostnova"){
+   if(this.cp<20){this.emit({type:"log",text:"Nincs elég CP a Fagyrobbanáshoz."});return;}
+   this.cp-=20;this.hero.play(this.a("attack"),true);
+   const ring=this.add.circle(this.heroX,this.heroY-10,14,0x79a9c5,.22).setStrokeStyle(4,0x9ccac8,.85).setDepth(93000);
+   this.tweens.add({targets:ring,scale:12,alpha:0,duration:420,onComplete:()=>ring.destroy()});
+   for(const a of this.mobs){if(a.dead)continue;const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y);if(d<178)this.damageMob(a,Math.floor((38+(this.skillLevels.frostnova||0)*8)*this.damageMultiplier),(a.x-this.heroX)/(d||1),(a.y-this.heroY)/(d||1),230);}
+   this.emit({type:"log",text:this.form==="wolf"?"Véres körkarmolás!":"Fagyott rúnakitörés!"});
+   this.emit({type:"player",hp:this.hp,cp:this.cp});return;
+  }
+  if(id==="cleave"){
+   const melee=this.mobs.filter(a=>!a.dead&&Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y)<112);
+   if(!melee.length){this.emit({type:"log",text:"Nincs ellenfél a közelben."});return;}
+   this.hero.play(this.a("attack"),true);
+   for(const a of melee){const d=Math.max(1,Phaser.Math.Distance.Between(this.heroX,this.heroY,a.x,a.y));this.damageMob(a,Math.floor((this.damageBonus+22+(this.skillLevels.cleave||0)*7)*this.damageMultiplier),(a.x-this.heroX)/d,(a.y-this.heroY)/d,170);}
+   this.cp=Math.min(100,this.cp+4);this.emit({type:"log",text:"Hasító csapás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
+  }
+  if(id==="soulrend"){
+   if(this.cp<15){this.emit({type:"log",text:"Nincs elég CP a Lélekszakításhoz."});return;}
+   const m=(this.target&&!this.target.dead)?this.target:this.nearestEnemy(540);
+   if(!m){this.emit({type:"log",text:"Nincs célpont a Lélekszakításhoz."});return;}
+   this.cp-=15;this.target=m;
+   const dist=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
+   if(dist>64){
+    const dirX=(m.x-this.heroX)/dist,dirY=(m.y-this.heroY)/dist,travel=Math.max(0,dist-52);
+    const steps=10;let sx=this.heroX,sy=this.heroY;
+    for(let i=1;i<=steps;i++){const nx=this.heroX+dirX*travel*(i/steps),ny=this.heroY+dirY*travel*(i/steps);if(this.walkable(nx,ny,HERO_RADIUS)&&!this.hitsObstacle(nx,ny,HERO_RADIUS)){sx=nx;sy=ny;}else break;}
+    const trail=this.add.circle(this.heroX,this.heroY-24,16,0xb56d88,.4).setDepth(92000);
+    this.tweens.add({targets:trail,alpha:0,scale:2,duration:280,onComplete:()=>trail.destroy()});
+    this.heroX=sx;this.heroY=sy;this.facing=dirX<0?-1:1;
+   }
+   this.hero.play(this.a("attack"),true);
+   const d2=Math.max(1,Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y));
+   this.damageMob(m,Math.floor((54+(this.skillLevels.soulrend||0)*10+this.damageBonus)*this.damageMultiplier),(m.x-this.heroX)/d2,(m.y-this.heroY)/d2,190);
+   this.emit({type:"log",text:"Lélekszakítás!"});this.emit({type:"player",hp:this.hp,cp:this.cp});return;
+  }
+  if(id==="bloodhowl"||id==="ironhide"){
+   const cost=id==="bloodhowl"?18:14;
+   if(this.cp<cost){this.emit({type:"log",text:"Nincs elég CP a képességhez."});return;}
+   this.cp-=cost;
+   if(id==="bloodhowl"){this.damageMultiplier=1.65;this.hp=Math.min(this.maxHp,this.hp+Math.floor(this.maxHp*.22));this.time.delayedCall(8000,()=>{this.damageMultiplier=1;});this.emit({type:"log",text:"Vérüvöltés! Megnövekedett sebzés és életerő."});}
+   else{this.damageReduction=.55;this.time.delayedCall(8000,()=>{this.damageReduction=0;});this.emit({type:"log",text:"Vasbőr! Csökkentett beérkező sebzés."});}
+   this.emit({type:"player",hp:this.hp,cp:this.cp});
+  }
+ }
+ damageMob(m:Mob,damage:number,kx=0,ky=0,kbPower=0){
+  if(m.dead)return;
+  m.hp=Math.max(0,m.hp-damage);
+  m.kx+=kx*kbPower;m.ky+=ky*kbPower;
+  m.body.setTintFill(0xffffff);
+  this.time.delayedCall(90,()=>{if(!m.dead){m.body.clearTint();if(m.boss)m.body.setTint(0xd4a08b);}});
+  this.spawnDamageNumber(m.x,m.y-58,damage);
+  this.drawMobBar(m);
+  if(m.hp>0)return;
+  m.dead=true;m.root.setVisible(false);
+  this.emit({type:"kill",name:m.name});
+  if(this.target===m)this.target=null;
+  if(m.boss||Math.random()<.78){
+   const root=this.add.container(m.x,m.y);root.setDepth(m.y+4);
+   root.add([this.add.ellipse(0,3,24,9,0x000000,.5),this.add.star(0,-5,4,5,11,0x9bc4bc).setStrokeStyle(2,0xe7d19a)]);
+   this.drops.push({root,x:m.x,y:m.y});
+  }
+  if(!m.boss)this.time.delayedCall(12000,()=>{
+   m.x=m.hx;m.y=m.hy;m.hp=m.maxHp;m.dead=false;m.kx=0;m.ky=0;
+   m.root.setPosition(m.x,m.y);m.root.setDepth(m.y+10);m.root.setVisible(true);this.drawMobBar(m);
+  });
+ }
+ spawnDamageNumber(x:number,y:number,damage:number){
+  const t=this.dmgPool[this.dmgIdx];this.dmgIdx=(this.dmgIdx+1)%this.dmgPool.length;
+  this.tweens.killTweensOf(t);
+  t.setText(String(damage)).setPosition(x+Phaser.Math.Between(-8,8),y).setAlpha(1).setScale(1).setVisible(true);
+  this.tweens.add({targets:t,y:y-34,alpha:0,scale:1.25,duration:620,ease:"Quad.easeOut",onComplete:()=>t.setVisible(false)});
+ }
+ hurtHero(rawDamage:number){
+  const dmg=Math.max(1,Math.round(rawDamage*(1-this.damageReduction)-this.armor*.12));
+  this.hp=Math.max(0,this.hp-dmg);
+  this.hero.setTintFill(0xd64e43);
+  this.time.delayedCall(80,()=>{this.hero.clearTint();if(this.form==="wolf")this.hero.setTint(0xc58b86);});
+  this.cameras.main.shake(70,.0028);
+  this.emit({type:"player",hp:this.hp,cp:this.cp});
+  if(this.hp<=0){
+   this.hp=this.maxHp;this.target=null;this.moveTo=null;
+   const s=this.inDungeon?DUNGEON_SPAWN:WILDS_SPAWN;this.heroX=s.x;this.heroY=s.y;
+   this.cameras.main.centerOn(this.heroX,this.heroY);
+   this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});
+   this.emit({type:"player",hp:this.hp,cp:this.cp});
+  }
+ }
+ /* ---------------------------------------------------------------- update */
  update(time:number,delta:number){
-  const dt=Math.min(delta,40)/1000;let dx=0,dy=0;
+  const dt=Math.min(delta,40)/1000;
+  /* --- hero movement: WASD overrides click-to-move, click target chases --- */
+  let dx=0,dy=0;
   if(this.keys.a.isDown||this.cursors.left.isDown)dx--;if(this.keys.d.isDown||this.cursors.right.isDown)dx++;if(this.keys.w.isDown||this.cursors.up.isDown)dy--;if(this.keys.s.isDown||this.cursors.down.isDown)dy++;
-  const speed=this.form==="wolf"?205:165;
-  if(dx||dy){const l=Math.hypot(dx,dy),nx=Phaser.Math.Clamp(this.heroX+dx/l*speed*dt,40,(MAP-1)*TW),ny=Phaser.Math.Clamp(this.heroY+dy/l*speed*dt,40,(MAP-1)*TW);if(this.isDungeonWalkable(nx,ny)){this.heroX=nx;this.heroY=ny;}this.moveTo=null;this.target=null;}
-  else if(this.moveTo){const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);if(d>9){const nx=this.heroX+vx/d*speed*dt,ny=this.heroY+vy/d*speed*dt;if(this.isDungeonWalkable(nx,ny)){this.heroX=nx;this.heroY=ny;}else this.moveTo=null;}else{this.moveTo=null;if(this.target&&Phaser.Math.Distance.Between(this.heroX,this.heroY,this.target.x,this.target.y)<(this.form==="wolf"?TW*1.65:TW*6)){const skill=this.pendingSkill;this.pendingSkill=0;this.attack(skill);}}}
-  if(Phaser.Input.Keyboard.JustDown(this.keys.f)){if(Phaser.Math.Distance.Between(this.heroX,this.heroY,this.portalX,this.portalY)<TW*3){this.emit({type:"log",text:this.inDungeon?"Visszatértél a vadonba.":"Beléptél a Hollow Crypt katakombába."});this.scene.restart({dungeon:!this.inDungeon,floor:this.inDungeon?this.dungeonFloor+1:this.dungeonFloor});return;}else this.emit({type:"log",text:"A portál túl messze van. Keresd a lila kaput."});}
-  if(Phaser.Input.Keyboard.JustDown(this.keys.space))this.attack();
-  if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.attack(1);
-  if(Phaser.Input.Keyboard.JustDown(this.keys.e))this.attack();
-  if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.attack(2);
+  const speed=this.heroSpeed();let moving=false;
+  if(dx||dy){
+   const l=Math.hypot(dx,dy);
+   moving=this.slideHero(dx/l*speed*dt,dy/l*speed*dt);
+   this.moveTo=null;this.target=null;this.facing=dx<0?-1:dx>0?1:this.facing;
+  }else if(this.target&&!this.target.dead){
+   const m=this.target,d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
+   if(d>this.attackRange()-8){
+    moving=this.slideHero((m.x-this.heroX)/d*speed*dt,(m.y-this.heroY)/d*speed*dt);
+    this.facing=m.x<this.heroX?-1:1;
+   }else this.basicAttack();
+  }else if(this.moveTo){
+   const vx=this.moveTo.x-this.heroX,vy=this.moveTo.y-this.heroY,d=Math.hypot(vx,vy);
+   if(d<7)this.moveTo=null;
+   else{moving=this.slideHero(vx/d*speed*dt,vy/d*speed*dt);this.facing=vx<0?-1:1;if(!moving)this.moveTo=null;}
+  }
+  if(this.target&&(this.target.dead))this.target=null;
+  /* --- keys --- */
+  const portal=this.inDungeon?DUNGEON_PORTAL:WILDS_PORTAL;
+  if(Phaser.Input.Keyboard.JustDown(this.keys.f)){
+   if(Phaser.Math.Distance.Between(this.heroX,this.heroY,portal.x,portal.y)<96){
+    this.emit({type:"log",text:this.inDungeon?"Visszatértél a vadonba.":"Beléptél a Hollow Crypt katakombába."});
+    this.scene.restart({dungeon:!this.inDungeon,floor:this.inDungeon?this.dungeonFloor+1:this.dungeonFloor});return;
+   }
+   this.emit({type:"log",text:"A portál túl messze van. Keresd a lila kaput."});
+  }
+  if(Phaser.Input.Keyboard.JustDown(this.keys.space)||Phaser.Input.Keyboard.JustDown(this.keys.e))this.basicAttack();
+  if(Phaser.Input.Keyboard.JustDown(this.keys.q))this.castSkill("frostnova");
+  if(Phaser.Input.Keyboard.JustDown(this.keys.r))this.castSkill("soulrend");
+  /* --- projectiles --- */
+  this.bolts=this.bolts.filter(b=>{
+   b.life-=dt;b.x+=b.vx*dt;b.y+=b.vy*dt;b.dot.setPosition(b.x,b.y);
+   if(b.target&&!b.target.dead&&Phaser.Math.Distance.Between(b.x,b.y,b.target.x,b.target.y-26)<30){
+    const t=b.target,d=Math.max(1,Phaser.Math.Distance.Between(this.heroX,this.heroY,t.x,t.y));
+    this.damageMob(t,b.damage,(t.x-this.heroX)/d,(t.y-this.heroY)/d,90);
+    this.cp=Math.min(100,this.cp+5);this.emit({type:"player",hp:this.hp,cp:this.cp});
+    const fx=this.add.circle(t.x,t.y-24,22,0x9bd5c5,.5).setDepth(93500);this.tweens.add({targets:fx,alpha:0,scale:1.8,duration:200,onComplete:()=>fx.destroy()});
+    b.dot.destroy();return false;
+   }
+   if(b.life<=0){b.dot.destroy();return false;}
+   return true;
+  });
+  /* --- enemies: knockback, aggro/chase/attack state machine, wandering --- */
   for(const m of this.mobs){
    if(m.dead)continue;
+   if(m.kx||m.ky){this.slide(m,m.kx*dt,m.ky*dt,m.boss?26:MOB_RADIUS);const decay=Math.max(0,1-9*dt);m.kx*=decay;m.ky*=decay;if(Math.abs(m.kx)<4)m.kx=0;if(Math.abs(m.ky)<4)m.ky=0;}
    const d=Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y);
-   const inReach=d<=TW*.85;
-   if(d<9*TW&&!inReach){
-    const vx=this.heroX-m.x,vy=this.heroY-m.y;
-    m.x+=vx/d*m.speed*dt;m.y+=vy/d*m.speed*dt;
-    if(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-walk-${m.kind}`)m.body.play(`enemy-walk-${m.kind}`,true);
-   }else if(inReach&&time-m.last>1050){
-    m.last=time;m.body.play(`enemy-attack-${m.kind}`,true);
-    this.tweens.add({targets:m.body,scaleX:{from:m.body.scaleX*1.12,to:m.body.scaleX},duration:180,ease:"Quad.easeOut"});
-    this.hp=Math.max(0,this.hp-Math.max(1,m.damage*(1-this.damageReduction)-this.armor*.06));
-    this.emit({type:"player",hp:this.hp,cp:this.cp});
-    if(this.hp<=0){this.hp=this.maxHp;this.heroX=MAP*TW/2;this.heroY=MAP*TH;this.emit({type:"log",text:"Elestél. A menedékben térsz magadhoz."});}
-   }else if(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-attack-${m.kind}`){
-    if(!m.body.anims.isPlaying||m.body.anims.currentAnim?.key!==`enemy-idle-${m.kind}`)m.body.play(`enemy-idle-${m.kind}`,true);
+   const aggro=m.boss?480:300,reach=m.boss?70:56;
+   let anim="enemy-idle-"+m.kind;
+   if(d<aggro||m.hp<m.maxHp){
+    if(d>reach){
+     this.slide(m,(this.heroX-m.x)/d*m.speed*dt,0,m.boss?26:MOB_RADIUS);
+     this.slide(m,0,(this.heroY-m.y)/d*m.speed*dt,m.boss?26:MOB_RADIUS);
+     anim="enemy-walk-"+m.kind;
+    }else if(time-m.lastAttack>1000){
+     m.lastAttack=time;anim="enemy-attack-"+m.kind;
+     m.body.play(anim,true);
+     this.time.delayedCall(180,()=>{if(!m.dead&&Phaser.Math.Distance.Between(this.heroX,this.heroY,m.x,m.y)<reach+26)this.hurtHero(m.damage);});
+    }
+    m.body.setFlipX(this.heroX<m.x);
+   }else{
+    if(time>m.wanderAt){m.wanderAt=time+Phaser.Math.Between(2400,4600);const a=Phaser.Math.FloatBetween(0,Math.PI*2),r=Phaser.Math.Between(0,74);m.wx=m.hx+Math.cos(a)*r;m.wy=m.hy+Math.sin(a)*r;}
+    const wd=Phaser.Math.Distance.Between(m.wx,m.wy,m.x,m.y);
+    if(wd>12){this.slide(m,(m.wx-m.x)/wd*m.speed*.32*dt,0,MOB_RADIUS);this.slide(m,0,(m.wy-m.y)/wd*m.speed*.32*dt,MOB_RADIUS);anim="enemy-walk-"+m.kind;m.body.setFlipX(m.wx<m.x);}
    }
-   const p=project(m.x,m.y);m.body.setPosition(p.x,p.y);m.body.setDepth(p.y+10);
-   m.ring.setStrokeStyle(2,0xc59b62,this.target===m?0.85:0);this.drawMobBar(m);
+   if(anim!=="enemy-attack-"+m.kind){
+    const cur=m.body.anims.currentAnim?.key;
+    const attackPlaying=cur==="enemy-attack-"+m.kind&&m.body.anims.isPlaying;
+    if(!attackPlaying&&cur!==anim)m.body.play(anim,true);
+   }
+   m.root.setPosition(m.x,m.y);m.root.setDepth(m.y+10);
+   const ring=m.root.list[1] as Phaser.GameObjects.Ellipse;
+   ring.setStrokeStyle(2,0xc59b62,this.target===m?.9:0);
   }
-  const moving=!!(dx||dy||this.moveTo);
+  /* --- hero rendering --- */
+  this.lungeX*=Math.max(0,1-14*dt);this.lungeY*=Math.max(0,1-14*dt);
   const attacking=this.hero.anims.isPlaying&&this.hero.anims.currentAnim?.key===this.a("attack");
-  if(!attacking)this.hero.play(this.a((dx||dy)?"run":moving?"walk":"idle"),true);
-  if(dx<0||(this.moveTo&&this.moveTo.x<this.heroX))this.hero.setFlipX(true);else if(dx>0||(this.moveTo&&this.moveTo.x>this.heroX))this.hero.setFlipX(false);
-  const hp=project(this.heroX,this.heroY);this.hero.setPosition(hp.x,hp.y+Math.sin(time/170)*1.5);this.hero.setDepth(hp.y+25);this.heroShadow.setPosition(hp.x,hp.y+10);this.heroShadow.setDepth(hp.y+1);
-  if(this.heroLight)this.heroLight.setPosition(hp.x,hp.y-26);
-  this.drops=this.drops.filter(d=>{if(Phaser.Math.Distance.Between(this.heroX,this.heroY,d.x,d.y)<TW*.65){d.body.destroy();this.emit({type:"loot"});return false;}return true;});
+  if(!attacking)this.hero.play(this.a(moving?"run":"idle"),true);
+  this.hero.setFlipX(this.facing<0);
+  this.hero.setPosition(this.heroX+this.lungeX,this.heroY+Math.sin(time/170)*1.5+this.lungeY);
+  this.hero.setDepth(this.heroY+20);
+  this.heroShadow.setPosition(this.heroX,this.heroY+8);this.heroShadow.setDepth(this.heroY+1);
+  if(this.heroLight)this.heroLight.setPosition(this.heroX,this.heroY-26);
+  /* --- loot pickup --- */
+  this.drops=this.drops.filter(dr=>{
+   if(Phaser.Math.Distance.Between(this.heroX,this.heroY,dr.x,dr.y)<34){dr.root.destroy();this.emit({type:"loot"});return false;}
+   return true;
+  });
+  /* --- CP regen pulse (same cadence as before) --- */
   if(time-this.lastPulse>180){this.lastPulse=time;this.cp=Math.min(100,this.cp+.18);this.emit({type:"player",hp:this.hp,cp:this.cp});}
  }
 }
